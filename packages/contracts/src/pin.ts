@@ -17,7 +17,7 @@ export const ThreadAgentPinKind = Schema.Literals(["info", "action", "needs-you"
 export type ThreadAgentPinKind = typeof ThreadAgentPinKind.Type;
 
 /** `note` is the only kind a user pins, so it also says who made the pin. */
-export const ThreadPinKind = Schema.Literals([...ThreadAgentPinKind.literals, "note"]);
+export const ThreadPinKind = Schema.Literals(["info", "action", "needs-you", "note"]);
 export type ThreadPinKind = typeof ThreadPinKind.Type;
 
 export const ThreadPinStatus = Schema.Literals(["open", "done", "declined"]);
