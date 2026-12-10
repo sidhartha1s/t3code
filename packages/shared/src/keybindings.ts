@@ -150,6 +150,11 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+s", command: "thread.settle", when: "!terminalFocus" },
   { key: "mod+shift+p", command: "thread.pin", when: "!terminalFocus" },
   { key: "mod+z", command: "thread.undo", when: "!terminalFocus && !editableFocus" },
+  // Alt chords: bare letters would fight type-to-focus, and the terminal keeps Alt for readline.
+  { key: "alt+j", command: "deck.needsYou.next", when: "!terminalFocus" },
+  { key: "alt+k", command: "deck.needsYou.previous", when: "!terminalFocus" },
+  { key: "alt+shift+j", command: "deck.needsYou.openBeside", when: "!terminalFocus" },
+  { key: "alt+m", command: "deck.moving.next", when: "!terminalFocus" },
   ...THREAD_JUMP_KEYBINDING_COMMANDS.map((command, index) => ({
     key: `mod+${index + 1}`,
     command,

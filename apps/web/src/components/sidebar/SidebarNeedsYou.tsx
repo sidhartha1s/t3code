@@ -4,14 +4,17 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
 import type { ComponentProps } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { attachSidebarTree } from "../../lib/sidebarTree";
 import { useThreadShell } from "../../state/entities";
+import { primaryServerKeybindingsAtom } from "../../state/server";
 import { useUiStateStore } from "../../uiStateStore";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SidebarGroup } from "../ui/sidebar";
@@ -56,6 +59,13 @@ export function SidebarNeedsYou(props: {
   const gt = useGT();
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, true, Schema.Boolean);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const stepShortcutHint = [
+    shortcutLabelForCommand(keybindings, "deck.needsYou.next"),
+    shortcutLabelForCommand(keybindings, "deck.needsYou.previous"),
+  ]
+    .filter((label) => label !== null)
+    .join(" / ");
   // Stable, so the memoized rows skip Sidebar re-renders like the main list's rows do.
   const openThread = useStableCallback(
     (_event: unknown, threadRef: Parameters<RowProps["onThreadActivate"]>[0]) =>
@@ -80,9 +90,19 @@ export function SidebarNeedsYou(props: {
           tone="emphasized"
           onClick={() => setExpanded((value) => !value)}
           accessory={
-            <span className="rounded-full bg-warning/15 px-1.5 text-3xs leading-4 font-semibold tabular-nums text-warning-foreground">
-              {threads.length}
-            </span>
+            <>
+              {stepShortcutHint ? (
+                <span
+                  data-testid="sidebar-needs-you-shortcut"
+                  className="shrink-0 text-3xs leading-4 font-normal text-sidebar-muted-foreground/70"
+                >
+                  {stepShortcutHint}
+                </span>
+              ) : null}
+              <span className="rounded-full bg-warning/15 px-1.5 text-3xs leading-4 font-semibold tabular-nums text-warning-foreground">
+                {threads.length}
+              </span>
+            </>
           }
         >
           {gt({ context: "sidebar section: threads that wait on the user" })`Needs you`}

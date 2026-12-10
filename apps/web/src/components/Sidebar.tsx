@@ -115,6 +115,7 @@ import { readLocalApi } from "../localApi";
 import { SidebarSpaces } from "./sidebar/SidebarSpaces";
 import { SidebarMovingDock } from "./sidebar/SidebarMovingDock";
 import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
+import { useDeckShortcuts } from "./sidebar/useDeckShortcuts";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
@@ -3458,6 +3459,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     routeThreadRef,
     threadByKey,
   ]);
+
+  useDeckShortcuts({
+    threads,
+    now: snoozeNow,
+    delegatedUnderParent,
+    environments: serverConfigs,
+    routeThreadRef,
+    navigateToThread,
+  });
 
   const showJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
   const draftJumpLabelById = showJumpHints
