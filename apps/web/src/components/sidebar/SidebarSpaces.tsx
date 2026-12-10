@@ -1,15 +1,28 @@
-import type { ContextMenuItem, SidebarSpace, SidebarSpaceSection } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import {
+  AuthSettingsWriteScope,
+  type ContextMenuItem,
+  type SidebarSpace,
+  type SidebarSpaceSection,
+} from "@t3tools/contracts";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useGT } from "gt-react";
 import { EllipsisIcon, LayersIcon, PlusIcon } from "lucide-react";
 import { useState, type MouseEvent, type ReactNode } from "react";
 
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
+import {
+  usePrimarySettings,
+  usePrimarySettingsAvailable,
+  useUpdatePrimarySettings,
+} from "../../hooks/useSettings";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import { usePrimaryEnvironment } from "../../state/environments";
+import { primaryServerConfigAtom } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import {
   addGroupToSpace,
   addSection,
@@ -46,6 +59,7 @@ type Editing = {
   value: string;
   label: string;
   allowEmpty?: boolean;
+  trimTo?: "grapheme";
   apply: (sections: SpaceSections, value: string) => SpaceSections;
 };
 
@@ -61,10 +75,13 @@ async function showMenu(event: MouseEvent, entries: readonly MenuEntry[]) {
       return { ...entry, id, ...(children ? { children: toItems(children, `${id}.`) } : {}) };
     });
   const items = toItems(entries, "");
-  const position = { x: event.clientX, y: event.clientY };
-  const clicked = await settlePromise(() =>
-    api.contextMenu.show(items, position, contextMenuSourceOf(event)),
-  );
+  const source = contextMenuSourceOf(event);
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const position =
+    source === "keyboard"
+      ? { x: bounds.left, y: bounds.bottom }
+      : { x: event.clientX, y: event.clientY };
+  const clicked = await settlePromise(() => api.contextMenu.show(items, position, source));
   if (clicked._tag === "Success" && clicked.value) runs.get(clicked.value)?.();
 }
 
@@ -90,6 +107,11 @@ function RowIconButton(props: {
   );
 }
 
+function firstGrapheme(value: string): string {
+  const [first] = new Intl.Segmenter().segment(value.trim());
+  return first?.segment ?? "";
+}
+
 const revealOnRowHover =
   "flex opacity-0 focus-within:opacity-100 group-hover/space-row:opacity-100 pointer-coarse:opacity-100";
 
@@ -101,6 +123,12 @@ export function SidebarSpaces(props: {
   const gt = useGT();
   const sections = usePrimarySettings((settings) => settings.sidebarSpaceSections);
   const updateSettings = useUpdatePrimarySettings();
+  const available = usePrimarySettingsAvailable();
+  const loaded = useAtomValue(primaryServerConfigAtom) !== null;
+  const canEdit = useEnvironmentScope(
+    usePrimaryEnvironment()?.environmentId ?? null,
+    AuthSettingsWriteScope,
+  );
   const [editing, setEditing] = useState<Editing | null>(null);
   // Stable, so a menu that resolves after a remote edit still applies to the latest sections.
   const save = useStableCallback((update: Update) =>
@@ -110,7 +138,8 @@ export function SidebarSpaces(props: {
     setEditing({ value: "", ...next });
   const commitEdit = () => {
     if (!editing) return;
-    const value = editing.value.trim();
+    const value =
+      editing.trimTo === "grapheme" ? firstGrapheme(editing.value) : editing.value.trim();
     if (value || editing.allowEmpty) save((current) => editing.apply(current, value));
     setEditing(null);
   };
@@ -192,6 +221,7 @@ export function SidebarSpaces(props: {
             value: space.icon ?? "",
             label: gt`Emoji or letter`,
             allowEmpty: true,
+            trimTo: "grapheme",
             apply: (current, icon) => setSpaceIcon(current, space.id, icon),
           }),
       },
@@ -237,31 +267,41 @@ export function SidebarSpaces(props: {
     ];
   };
 
+  // Before the primary config arrives, sections read as the empty default; an edit then would
+  // overwrite the saved list on every synced server.
+  if (!available || !loaded) return null;
+
   return (
     <div className="flex flex-col gap-0.5 px-0.5 pb-2" data-testid="sidebar-spaces">
       {sections.map((section) => (
-        <div key={section.id} className="flex flex-col">
+        <div key={section.id} role="group" aria-label={section.name} className="flex flex-col">
           {editor(`section:${section.id}`) ?? (
             <div
               className="group/space-row flex h-7 items-center gap-1 px-2 text-xs font-medium text-sidebar-muted-foreground"
-              onContextMenu={(event) => void showMenu(event, sectionEntries(section))}
+              onContextMenu={
+                canEdit ? (event) => void showMenu(event, sectionEntries(section)) : undefined
+              }
             >
               <span className="min-w-0 truncate">{section.name}</span>
               <span aria-hidden className="h-px min-w-2 flex-1 bg-sidebar-border/50" />
-              <span className={revealOnRowHover}>
-                <RowIconButton
-                  label={gt`Section options`}
-                  onClick={(event) => void showMenu(event, sectionEntries(section))}
-                >
-                  <EllipsisIcon aria-hidden />
-                </RowIconButton>
-              </span>
-              <RowIconButton
-                label={gt`Add space to ${section.name}`}
-                onClick={(event) => void showMenu(event, sectionAddEntries(section))}
-              >
-                <PlusIcon aria-hidden />
-              </RowIconButton>
+              {canEdit ? (
+                <>
+                  <span className={revealOnRowHover}>
+                    <RowIconButton
+                      label={gt`Section options`}
+                      onClick={(event) => void showMenu(event, sectionEntries(section))}
+                    >
+                      <EllipsisIcon aria-hidden />
+                    </RowIconButton>
+                  </span>
+                  <RowIconButton
+                    label={gt`Add space to ${{ name: section.name }}`}
+                    onClick={(event) => void showMenu(event, sectionAddEntries(section))}
+                  >
+                    <PlusIcon aria-hidden />
+                  </RowIconButton>
+                </>
+              ) : null}
             </div>
           )}
           {section.spaces.map((space) => {
@@ -278,7 +318,7 @@ export function SidebarSpaces(props: {
                     active &&
                       "bg-sidebar-row-active light:ring-1 light:ring-inset light:ring-sidebar-border/70",
                   )}
-                  onContextMenu={openMenu}
+                  onContextMenu={canEdit ? openMenu : undefined}
                 >
                   <button
                     type="button"
@@ -300,33 +340,37 @@ export function SidebarSpaces(props: {
                       {space.name}
                     </span>
                   </button>
-                  <span className={revealOnRowHover}>
-                    <RowIconButton label={gt`Space options`} onClick={openMenu}>
-                      <EllipsisIcon aria-hidden />
-                    </RowIconButton>
-                  </span>
+                  {canEdit ? (
+                    <span className={revealOnRowHover}>
+                      <RowIconButton label={gt`Space options`} onClick={openMenu}>
+                        <EllipsisIcon aria-hidden />
+                      </RowIconButton>
+                    </span>
+                  ) : null}
                 </div>
               )
             );
           })}
         </div>
       ))}
-      {editor("new-section") ?? (
-        <button
-          type="button"
-          onClick={() =>
-            startEditing({
-              id: "new-section",
-              label: gt`Section name`,
-              apply: (current, name) => addSection(current, randomUUID(), name),
-            })
-          }
-          className="flex h-7 items-center gap-1.5 rounded-(--control-radius) px-2 text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-        >
-          <PlusIcon className="size-3.5" />
-          {gt`New section`}
-        </button>
-      )}
+      {!canEdit
+        ? null
+        : (editor("new-section") ?? (
+            <button
+              type="button"
+              onClick={() =>
+                startEditing({
+                  id: "new-section",
+                  label: gt`Section name`,
+                  apply: (current, name) => addSection(current, randomUUID(), name),
+                })
+              }
+              className="flex h-7 items-center gap-1.5 rounded-(--control-radius) px-2 text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
+            >
+              <PlusIcon className="size-3.5" />
+              {gt`New section`}
+            </button>
+          ))}
     </div>
   );
 }
