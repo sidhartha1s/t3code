@@ -3,6 +3,8 @@ import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
+import { canOpenThreadInPanel } from "../lib/sideChatPane";
+import { useRightPanelStore } from "../rightPanelStore";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
@@ -3125,6 +3127,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               canRename: !fromSearch,
               canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
               isPoppedOut: wasPoppedOut,
+              canOpenBeside: canOpenThreadInPanel(threadRef, routeThreadRef),
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -3207,6 +3210,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             }
             return;
           }
+          case "open-beside":
+            if (canOpenThreadInPanel(threadRef, routeThreadRef))
+              useRightPanelStore.getState().openThread(routeThreadRef, thread.id);
+            return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
             else void openThreadPopout(threadRef);
