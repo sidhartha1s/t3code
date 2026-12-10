@@ -40,6 +40,7 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import { limitAccountName } from "./usageProviders";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -88,11 +89,7 @@ function AccountAvatar({
     return (
       <ProviderInstanceIcon
         driverKind={account.driver}
-        displayName={
-          account.displayName ??
-          providerClients.get(account.driver)?.label ??
-          String(account.driver)
-        }
+        displayName={limitAccountName(account)}
         accentColor={account.accentColor}
         showBadge={Boolean(account.displayName)}
         indicatorBackground="var(--popover)"
@@ -119,10 +116,28 @@ function AccountName({
       </span>
     );
   }
+  return <span className={className}>{limitAccountName(account)}</span>;
+}
+
+/** The account's avatar and name, with its e-mail redacted until clicked. */
+export function LimitAccountHeading({ account }: { readonly account: LimitAccount }) {
+  const gt = useGT();
   return (
-    <span className={className}>
-      {providerClients.get(account.driver)?.label ?? String(account.driver)}
-    </span>
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <AccountAvatar account={account} />
+        <span className="truncate">{limitAccountName(account)}</span>
+      </span>
+      {account.email ? (
+        <RedactedSensitiveText
+          value={account.email}
+          ariaLabel={gt`Toggle account email visibility`}
+          revealTooltip={gt`Click to reveal email`}
+          hideTooltip={gt`Click to hide email`}
+          className="w-fit"
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -168,23 +183,7 @@ function SegmentPopover({
       : [];
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-2.5 text-xs">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <AccountAvatar account={account} />
-          <span className="truncate">
-            {account.displayName ?? providerClients.get(account.driver)?.label ?? account.driver}
-          </span>
-        </span>
-        {account.email ? (
-          <RedactedSensitiveText
-            value={account.email}
-            ariaLabel={gt`Toggle account email visibility`}
-            revealTooltip={gt`Click to reveal email`}
-            hideTooltip={gt`Click to hide email`}
-            className="w-fit"
-          />
-        ) : null}
-      </div>
+      <LimitAccountHeading account={account} />
       <div className="flex flex-col gap-1 border-t border-border/60 pt-2.5">
         {account.plan ? (
           <Row label={gt({ context: "subscription plan" })`Plan`}>{account.plan}</Row>

@@ -1,6 +1,8 @@
 import type { UsageProviderKind } from "@t3tools/contracts";
 
+import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { PROVIDER_DISPLAY_NAMES, ProviderDriverKind } from "@t3tools/contracts";
+import type { LimitAccount } from "@t3tools/shared/usageLimits";
 
 import type { UsageMetric } from "./usageShortcuts";
 
@@ -52,6 +54,13 @@ export const PROVIDER_PRESENTATION = {
     driverKind: ProviderDriverKind.make("muse"),
   },
 } satisfies Record<UsageProviderKind, UsageProviderPresentation>;
+
+/** An account's name without its e-mail, which callers show redacted. */
+export function limitAccountName(account: LimitAccount): string {
+  return (
+    account.displayName ?? providerClients.get(account.driver)?.label ?? String(account.driver)
+  );
+}
 
 export const PROVIDER_ORDER = Object.keys(PROVIDER_PRESENTATION) as UsageProviderKind[];
 
