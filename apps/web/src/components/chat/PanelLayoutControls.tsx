@@ -98,7 +98,8 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
       className="flex h-full shrink-0 items-center gap-1 [-webkit-app-region:no-drag]"
       data-panel-layout-controls
     >
-      <UsageMeter />
+      {/* The title bar can hold two copies of these controls; only one has the right panel toggle. */}
+      {showRightPanelControl ? <UsageMeter /> : null}
       {showThreadPanelControl ? threadPanelControl : null}
       {showTerminalControl ? (
         <SharedTooltipTrigger
