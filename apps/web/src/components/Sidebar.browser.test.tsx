@@ -1226,8 +1226,9 @@ describe("sidebar thread card layout", () => {
       await userEvent.click(workingToggle);
     }
 
-    await expect.element(screen.getByText(workingWithSubagents.title)).toBeVisible();
-    await expect.element(screen.getByText(workingWithoutSubagents.title)).toBeVisible();
+    // First: the list's rows come before the Moving dock, which repeats running titles.
+    await expect.element(screen.getByText(workingWithSubagents.title).first()).toBeVisible();
+    await expect.element(screen.getByText(workingWithoutSubagents.title).first()).toBeVisible();
 
     const withBadgeRow = screen.container.querySelector<HTMLElement>(
       '[data-thread-item$="thread-working-subagents"]',
