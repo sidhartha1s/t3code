@@ -1226,8 +1226,9 @@ describe("sidebar thread card layout", () => {
       await userEvent.click(workingToggle);
     }
 
-    await expect.element(screen.getByText(workingWithSubagents.title)).toBeVisible();
-    await expect.element(screen.getByText(workingWithoutSubagents.title)).toBeVisible();
+    // First: the list's rows come before the Moving dock, which repeats running titles.
+    await expect.element(screen.getByText(workingWithSubagents.title).first()).toBeVisible();
+    await expect.element(screen.getByText(workingWithoutSubagents.title).first()).toBeVisible();
 
     const withBadgeRow = screen.container.querySelector<HTMLElement>(
       '[data-thread-item$="thread-working-subagents"]',
@@ -1240,6 +1241,90 @@ describe("sidebar thread card layout", () => {
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4");
     expect(withoutBadgeRow.querySelector('[role="img"][aria-label*="subagent"]')).toBeNull();
+  });
+
+  it("keeps an expanded Moving dock from squeezing out the list and footer", async () => {
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(1280, 600);
+    using stack = new DisposableStack();
+    stack.defer(() => void page.viewport(viewport.width, viewport.height));
+    const key = "t3code:sidebar:moving-expanded";
+    const previous = window.localStorage.getItem(key);
+    stack.defer(() =>
+      previous === null
+        ? window.localStorage.removeItem(key)
+        : window.localStorage.setItem(key, previous),
+    );
+    window.localStorage.setItem(key, "true");
+    const style = document.createElement("style");
+    style.textContent = appCss;
+    document.head.append(style);
+    stack.defer(() => style.remove());
+    const previousSettings = getClientSettings();
+    stack.defer(() => __setClientSettingsForTests(previousSettings));
+    __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+
+    const proj = project("t3code");
+    const running = Array.from({ length: 15 }, (_, index) =>
+      makeThreadFixture({
+        environmentId: proj.environmentId,
+        id: ThreadId.make(`thread-moving-${index}`),
+        projectId: proj.id,
+        title: `Moving thread ${index}`,
+        runtime: {
+          status: "running",
+          activeRunId: RunId.make(`run-${index}`),
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerName: "codex",
+          lastError: null,
+          updatedAt: "2026-06-20T00:05:00.000Z",
+        },
+        latestRun: {
+          runId: RunId.make(`run-${index}`),
+          status: "running",
+          requestedAt: "2026-06-20T00:00:00.000Z",
+          startedAt: "2026-06-20T00:00:00.000Z",
+          completedAt: null,
+          assistantMessageId: null,
+        },
+        pendingBackgroundTasks: [],
+      }),
+    );
+    vi.mocked(useProjects).mockReturnValue([proj]);
+    vi.mocked(useQuietThreadShells).mockReturnValue(running);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: { environmentId: proj.environmentId, projectId: proj.id },
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn().mockResolvedValue(null),
+      routeDraftId: null,
+      routeThreadRef: null,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <div className="flex h-svh w-64 min-w-0 flex-col overflow-hidden">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>,
+    );
+
+    await expect.element(screen.getByTestId("sidebar-moving-dock-toggle")).toBeVisible();
+    const dock = screen.container.querySelector<HTMLElement>(
+      '[data-testid="sidebar-moving-dock"]',
+    )!;
+    const list = screen.container.querySelector<HTMLElement>(
+      '[data-slot="sidebar-content"]',
+    )!.parentElement!;
+    const rows = dock.querySelector<HTMLElement>('[data-sidebar="menu"]')!;
+
+    expect(dock.getBoundingClientRect().height).toBeLessThanOrEqual(600 * 0.4 + 1);
+    expect(list.getBoundingClientRect().height).toBeGreaterThan(0);
+    // Room is left below for the footer (mocked out here), and the extra rows scroll instead.
+    expect(dock.getBoundingClientRect().bottom).toBeLessThanOrEqual(600 + 1);
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
   });
 });
 

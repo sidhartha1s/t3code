@@ -3,10 +3,13 @@ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environ
 import {
   resolveThreadConnectionStatus,
   resolveThreadWorkingStartedAt,
+  type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   filterVisibleThreadListThreads,
+  partitionThreadList,
+  type EnvironmentLookup,
   type ThreadListSection,
 } from "@t3tools/client-runtime/state/thread-list";
 import {
@@ -869,6 +872,8 @@ export interface ThreadStatusPill {
    * or reply, 1 asks for a review (a failure or a plan), 2 is a result they have not read.
    */
   needsYou: 0 | 1 | 2 | null;
+  /** The thread is at work: running, or getting a run started. */
+  moving: boolean;
 }
 
 type ThreadStatusInput = Pick<
@@ -1269,6 +1274,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-amber-500 dark:bg-amber-300/90",
       pulse: false,
       needsYou: 0,
+      moving: false,
     };
   }
 
@@ -1279,6 +1285,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
       pulse: false,
       needsYou: 0,
+      moving: false,
     };
   }
 
@@ -1289,6 +1296,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-guest",
       pulse: false,
       needsYou: 0,
+      moving: false,
     };
   }
 
@@ -1305,6 +1313,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-sidebar-muted-foreground",
       pulse: false,
       needsYou: null,
+      moving: false,
     };
   }
 
@@ -1319,6 +1328,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
       needsYou: null,
+      moving: true,
     };
   }
 
@@ -1333,6 +1343,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
       needsYou: null,
+      moving: true,
     };
   }
 
@@ -1342,6 +1353,7 @@ export function resolveThreadStatusPill(input: {
     dotClass: "bg-sidebar-muted-foreground",
     pulse: false,
     needsYou: null,
+    moving: false,
   };
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
 
@@ -1353,6 +1365,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-red-500 dark:bg-red-300/90",
       pulse: false,
       needsYou: 1,
+      moving: false,
     };
   }
 
@@ -1370,6 +1383,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
       needsYou: 1,
+      moving: false,
     };
   }
 
@@ -1380,6 +1394,7 @@ export function resolveThreadStatusPill(input: {
       dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
       pulse: false,
       needsYou: 2,
+      moving: false,
     };
   }
 
@@ -1389,6 +1404,40 @@ export function resolveThreadStatusPill(input: {
 /** How urgently the thread waits on the user (0 most), or null when it does not; read from its pill. */
 export function threadNeedsYou(thread: ThreadStatusInput): 0 | 1 | 2 | null {
   return resolveThreadStatusPill({ thread })?.needsYou ?? null;
+}
+
+/** Whether the thread is at work right now; read from its pill. */
+export function threadIsMoving(thread: ThreadStatusInput): boolean {
+  return resolveThreadStatusPill({ thread })?.moving ?? false;
+}
+
+/**
+ * The threads `keep` accepts that the main list shows in any project: settled, snoozed, archived
+ * and delegated threads are left out the way the sidebar shelves them. Pinned first, then active,
+ * then working, each in its list order.
+ */
+export function selectListedThreads<T extends EnvironmentThreadShell>(
+  input: {
+    readonly threads: readonly T[];
+    readonly now: string;
+    readonly delegatedUnderParent: ReadonlySet<string>;
+    readonly environments: EnvironmentLookup;
+  },
+  keep: (thread: T) => boolean,
+): T[] {
+  // Filter the whole list first: a moved thread's old copy hides only while its continuation lists.
+  const kept = filterVisibleThreadListThreads(input.threads, {
+    delegatedUnderParent: input.delegatedUnderParent,
+  }).filter(keep);
+  if (kept.length === 0) return [];
+  const { pinnedThreads, activeThreads, workingThreads } = partitionThreadList({
+    threads: kept,
+    now: input.now,
+    delegatedUnderParent: input.delegatedUnderParent,
+    snoozeEnvironmentIds: input.environments,
+    settlementEnvironmentIds: input.environments,
+  });
+  return [...pinnedThreads, ...activeThreads, ...workingThreads];
 }
 
 export function getFallbackThreadIdAfterDelete<

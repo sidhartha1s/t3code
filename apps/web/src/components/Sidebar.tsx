@@ -113,6 +113,7 @@ import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "../localApi";
 import { SidebarSpaces } from "./sidebar/SidebarSpaces";
+import { SidebarMovingDock } from "./sidebar/SidebarMovingDock";
 import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
@@ -4208,6 +4209,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      {isSearchingThreads ? null : (
+        <SidebarMovingDock
+          threads={threads}
+          now={snoozeNow}
+          delegatedUnderParent={delegatedUnderParent}
+          environments={serverConfigs}
+          routeThreadKey={routeThreadKey}
+          environmentLabelOf={searchEnvironmentLabelOf}
+          onThreadActivate={navigateToThread}
+          onContextMenu={handleSearchResultContextMenu}
+        />
+      )}
       <SidebarChromeFooter />
     </SidebarFolderDrop>
   );
