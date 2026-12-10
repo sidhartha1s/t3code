@@ -239,6 +239,8 @@ export interface FakeThread {
   readonly olderSettled?: true;
   /** Makes this a thread whose snooze has ended, which the sidebar marks Woke until it is visited. */
   readonly woke?: true;
+  /** Makes this a thread waiting on the user, which lists it under Needs you. */
+  readonly pendingRuntimeRequest?: OrchestrationV2ThreadShell["pendingRuntimeRequest"];
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
   readonly deleted?: true;
   readonly id: ThreadId;
@@ -317,7 +319,7 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     activeRunId: null,
     // Idle reads as waiting on the user, which shows a per-second duration in the sidebar.
     status: latest ? "completed" : "idle",
-    pendingRuntimeRequest: null,
+    pendingRuntimeRequest: thread.pendingRuntimeRequest ?? null,
     latestVisibleMessage: null,
     latestUserMessageAt: AT,
     hasActionableProposedPlan: false,

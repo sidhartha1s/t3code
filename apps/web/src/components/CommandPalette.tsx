@@ -67,6 +67,7 @@ import {
   BotIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
+  InboxIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerLeftUpIcon,
@@ -94,6 +95,7 @@ import { openThreadFind } from "./chat/threadFindStore";
 import { useUiStateStore } from "../uiStateStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
+import { dispatchMenuAction } from "../shortcuts/dispatcher";
 import { previewBridge } from "./preview/previewBridge";
 import {
   useDeferredValue,
@@ -2007,6 +2009,26 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/usage" });
     },
   });
+
+  // The sidebar runs these; dispatching by name keeps one implementation for keys and palette.
+  for (const [command, title] of [
+    ["deck.needsYou.next", gt`Go to next chat that needs you`],
+    ["deck.needsYou.previous", gt`Go to previous chat that needs you`],
+    ["deck.needsYou.openBeside", gt`Open next chat that needs you beside this one`],
+    ["deck.moving.next", gt`Go to next moving chat`],
+  ] as const) {
+    actionItems.push({
+      kind: "action",
+      value: `action:${command}`,
+      title,
+      searchTerms: [title, "needs you", "moving", "triage", "deck"],
+      icon: <InboxIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: command,
+      run: async () => {
+        dispatchMenuAction(command);
+      },
+    });
+  }
 
   for (const direction of [1, -1] as const) {
     const title =
