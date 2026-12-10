@@ -92,7 +92,7 @@ export function UsageMeter() {
           {meters.map((meter) => describe(limitAccountName(meter.account), meter.left)).join(". ")}
         </span>
       </PopoverTrigger>
-      <PopoverPopup side="bottom" align="start" width="lg" padding="compact" aria-label={m(TITLE)}>
+      <PopoverPopup side="bottom" align="end" width="lg" padding="compact" aria-label={m(TITLE)}>
         <div className="flex flex-col gap-3 py-1 text-xs">
           {meters.map((meter) => (
             <div key={meter.account.key} className="flex min-w-0 flex-col gap-1.5">
