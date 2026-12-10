@@ -67,32 +67,51 @@ export const liveShellEnvironmentIdsAtom = Atom.make((get) => {
   return next;
 }).pipe(Atom.withLabel("web-live-shell-environment-ids"));
 
+/** True once the environment has a snapshot or is settled as offline, so absence is provable. */
+function isEnvironmentShellBootstrapped(
+  get: Atom.AtomContext,
+  environmentId: EnvironmentId,
+): boolean {
+  if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) return true;
+  const connection = AsyncResult.getOrElse(
+    get(environmentCatalog.stateAtom(environmentId)),
+    () => AVAILABLE_CONNECTION_STATE,
+  );
+  // An enabled environment only reads as available until its supervisor publishes.
+  if (
+    connection.phase === "available" ||
+    connectionProjectionPhase(connection) !== "disconnected"
+  ) {
+    return false;
+  }
+  return !(connection.phase === "backoff" && connection.desired && connection.attempt <= 2);
+}
+
 export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
   if (!catalog.isReady || !catalogHasExpectedPrimary(catalog, expectsPrimaryEnvironment())) {
     return false;
   }
   for (const environmentId of enabledEnvironmentIds(catalog)) {
-    if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) {
-      continue;
-    }
-    const connection = AsyncResult.getOrElse(
-      get(environmentCatalog.stateAtom(environmentId)),
-      () => AVAILABLE_CONNECTION_STATE,
-    );
-    // An enabled environment only reads as available until its supervisor publishes.
-    if (
-      connection.phase === "available" ||
-      connectionProjectionPhase(connection) !== "disconnected"
-    ) {
-      return false;
-    }
-    if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {
-      return false;
-    }
+    if (!isEnvironmentShellBootstrapped(get, environmentId)) return false;
   }
   return true;
 }).pipe(Atom.withLabel("web-all-environment-shells-bootstrapped"));
+
+/** One environment's bootstrap, so a slow remote server does not hold up a thread on another. */
+export const environmentShellBootstrappedAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make((get) => {
+    const catalog = get(environmentCatalog.catalogValueAtom);
+    if (!catalog.isReady || !catalogHasExpectedPrimary(catalog, expectsPrimaryEnvironment())) {
+      return false;
+    }
+    for (const enabledId of enabledEnvironmentIds(catalog)) {
+      if (enabledId === environmentId) return isEnvironmentShellBootstrapped(get, environmentId);
+    }
+    // Not an enabled environment: its threads can never arrive.
+    return true;
+  }).pipe(Atom.withLabel(`web-environment-shell-bootstrapped:${environmentId}`)),
+);
 
 // Catalog can precede primary discovery; an empty or incomplete catalog cannot prove absence.
 function catalogIsComplete(

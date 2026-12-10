@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { environmentCatalog } from "../connection/catalog";
 import {
   allEnvironmentShellsBootstrappedAtom,
+  environmentShellBootstrappedAtom,
   createAllEnvironmentProjectSnapshotsReadyAtom,
   environmentShell,
 } from "./shell";
@@ -138,6 +139,7 @@ describe("all environment shells bootstrapped", () => {
     catalog: EnvironmentCatalogState,
     connections: Partial<Record<EnvironmentId, SupervisorConnectionState>> = {},
     live: readonly EnvironmentId[] = [],
+    only?: EnvironmentId,
   ): boolean {
     const registry = AtomRegistry.make({
       initialValues: [
@@ -155,7 +157,11 @@ describe("all environment shells bootstrapped", () => {
       ],
     });
     try {
-      return registry.get(allEnvironmentShellsBootstrappedAtom);
+      return registry.get(
+        only === undefined
+          ? allEnvironmentShellsBootstrappedAtom
+          : environmentShellBootstrappedAtom(only),
+      );
     } finally {
       registry.dispose();
     }
@@ -175,6 +181,18 @@ describe("all environment shells bootstrapped", () => {
         LOCAL,
       ]),
     ).toBe(true);
+  });
+
+  it("settles one environment without waiting for a slow remote server", () => {
+    const slowRemote = { [REMOTE]: connectionState("connecting") };
+    expect(bootstrapped(catalogState([LOCAL, REMOTE]), slowRemote, [LOCAL])).toBe(false);
+    expect(bootstrapped(catalogState([LOCAL, REMOTE]), slowRemote, [LOCAL], LOCAL)).toBe(true);
+    expect(bootstrapped(catalogState([LOCAL, REMOTE]), slowRemote, [LOCAL], REMOTE)).toBe(false);
+  });
+
+  it("settles an environment that is not in the catalog", () => {
+    expect(bootstrapped(catalogState([LOCAL]), {}, [LOCAL], REMOTE)).toBe(true);
+    expect(bootstrapped({ isReady: false, entries: new Map() }, {}, [], REMOTE)).toBe(false);
   });
 
   it("settles with no environments when no primary is expected", () => {
