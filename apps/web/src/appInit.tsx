@@ -69,7 +69,7 @@ import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
 import { environmentThreadShells, threadEnvironment } from "./state/threads";
-import { recordLastOpenThread, reopenLastThread } from "./lastOpenThread";
+import { closeStartupRestore, recordLastOpenThread } from "./lastOpenThread";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
@@ -240,10 +240,15 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   router.subscribe("onResolved", resync);
 }
 
-/** Saves the thread on screen so the next desktop launch can start on it. */
+/** The app reopens on the thread that was on screen when it closed; the start page reads it. */
 function startLastOpenThreadTracking(router: AppRouter): void {
+  // On the web the start page belongs to `t3` run in a folder, which opens that folder's thread.
+  if (!isElectron) closeStartupRestore();
   router.subscribe("onResolved", () => {
-    recordLastOpenThread(resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}));
+    const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
+    // A thread or draft on screen ends the launch; the start page must not jump back later.
+    if (target !== null) closeStartupRestore();
+    recordLastOpenThread(target);
   });
 }
 
@@ -274,10 +279,7 @@ export function startAppServices(): AppRouter {
   startProviderAuthDelivery();
 
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
-  const history = isElectron ? createHashHistory() : createBrowserHistory();
-  // Desktop only: on the web, `t3` in a folder opens that folder's thread from the start page.
-  if (isElectron) reopenLastThread(history);
-  const router = getRouter(history);
+  const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
 
   if (isElectron) {
     syncDocumentElectronPlatformClasses(navigator.platform);

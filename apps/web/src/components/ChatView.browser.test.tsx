@@ -15,7 +15,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
-import { recordLastOpenThread, reopenLastThread } from "~/lastOpenThread";
+import { recordLastOpenThread } from "~/lastOpenThread";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
@@ -829,10 +829,7 @@ it("a desktop launch on the start page reopens the thread that was last on scree
   });
   recordLastOpenThread({ kind: "server", threadRef: scopeThreadRef(ENVIRONMENT_ID, thread.id) });
 
-  // Same order as the app: rewrite the first entry, load the route, then mount React.
-  const history = createMemoryHistory({ initialEntries: ["/"] });
-  reopenLastThread(history);
-  const router = getRouter(history);
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
   await router.load();
   await using _app = await render(<AppRoot router={router} />, {
     // AppRoot brings its own router.

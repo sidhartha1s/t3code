@@ -1,6 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
-import type { RouterHistory } from "@tanstack/react-router";
 
 import { resolveStorage, type StateStorage } from "./lib/storage";
 import type { ThreadRouteTarget } from "./threadRoutes";
@@ -40,19 +39,14 @@ export function readLastOpenThread(
   return scopeThreadRef(environmentId as EnvironmentId, threadId as ThreadId);
 }
 
-/**
- * Starts the app on the saved thread by rewriting the first history entry, so the launch takes
- * the same path as a reload on that thread. Redirecting from the start page's `beforeLoad`
- * instead left the desktop app on its boot screen.
- */
-export function reopenLastThread(
-  history: RouterHistory,
-  storage: StateStorage = browserStorage(),
-): void {
-  if (history.location.pathname !== "/") return;
-  const threadRef = readLastOpenThread(storage);
-  if (threadRef === null) return;
-  history.replace(
-    `/${encodeURIComponent(threadRef.environmentId)}/${encodeURIComponent(threadRef.threadId)}`,
-  );
+let startupRestoreOpen = true;
+
+/** Ends this launch's reopen: later visits to the start page are the user's own navigation. */
+export function closeStartupRestore(): void {
+  startupRestoreOpen = false;
+}
+
+/** The thread the start page reopens, until this launch has put a thread or draft on screen. */
+export function readStartupThread(storage?: StateStorage): ScopedThreadRef | null {
+  return startupRestoreOpen ? readLastOpenThread(storage) : null;
 }
