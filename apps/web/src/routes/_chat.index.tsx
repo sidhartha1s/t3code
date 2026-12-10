@@ -21,6 +21,8 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
+import { readStartupThread } from "../lastOpenThread";
+import { buildThreadRouteParams } from "../threadRoutes";
 
 function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
@@ -44,6 +46,16 @@ function IndexDraftLanding() {
   const isStillOnIndex = useEffectEvent(() => router.state.location.pathname === "/");
   const startedAttemptRef = useRef<number | null>(null);
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
+  // Read once per mount: the thread this launch reopens, if it has not landed anywhere yet.
+  const [reopenRef] = useState(() => readStartupThread());
+  const reopenListed =
+    reopenRef !== null &&
+    threads.some(
+      (thread) =>
+        thread.environmentId === reopenRef.environmentId &&
+        thread.id === reopenRef.threadId &&
+        thread.archivedAt === null,
+    );
 
   const mostRecentProject =
     sortScopedProjectsForSidebar(
@@ -53,8 +65,21 @@ function IndexDraftLanding() {
     )[0] ?? null;
   const attempt = startState.retryRequest;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reopens the last thread once it is listed, else starts a draft thread in the most recent project, and navigates to it while still on the index
   useEffect(() => {
+    if (reopenRef !== null && isStillOnIndex()) {
+      if (reopenListed) {
+        // Opened like a click on its sidebar row: only once the app is up and lists the thread.
+        void router.navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(reopenRef),
+          replace: true,
+        });
+        return;
+      }
+      // The thread list is still arriving; the thread may yet be listed.
+      if (!bootstrapped) return;
+    }
     // Starting a draft after the user has left would replace the page they picked.
     if (mostRecentProject === null || startedAttemptRef.current === attempt || !isStillOnIndex()) {
       return;
@@ -73,7 +98,7 @@ function IndexDraftLanding() {
       .catch(() => {
         setStartState((state) => ({ ...state, failed: true }));
       });
-  }, [attempt, handleNewThread, mostRecentProject]);
+  }, [attempt, bootstrapped, handleNewThread, mostRecentProject, reopenListed, reopenRef, router]);
 
   if (mostRecentProject !== null) {
     return startState.failed ? (
