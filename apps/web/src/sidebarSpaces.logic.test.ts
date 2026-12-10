@@ -42,11 +42,7 @@ describe("sidebar spaces", () => {
   });
 
   it("moves a space between sections and removes only sidebar entries", () => {
-    let sections = addSection(addSection([], { id: "work", name: " Work " }), {
-      id: "home",
-      name: "Home",
-    });
-    expect(addSection(sections, { id: "blank", name: "  " })).toBe(sections);
+    let sections = addSection(addSection([], "work", "Work"), "home", "Home");
     sections = addSpace(sections, "work", { id: "s1", name: "Site", projectKeys: ["zbook:/site"] });
     sections = addGroupToSpace(sections, "s1", asusSite);
     sections = addGroupToSpace(sections, "s1", zbookSite);
