@@ -13,10 +13,9 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { attachSidebarTree } from "../../lib/sidebarTree";
 import { useThreadShell } from "../../state/entities";
 import { useUiStateStore } from "../../uiStateStore";
-import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SidebarGroup } from "../ui/sidebar";
-import { selectNeedsYouThreads } from "./SidebarNeedsYou.logic";
+import { needsYouLastVisitedAt, selectNeedsYouThreads } from "./SidebarNeedsYou.logic";
 import { SidebarThreadRow, type SidebarProviderEntry } from "./SidebarThreadRow";
 
 type RowProps = ComponentProps<typeof SidebarThreadRow>;
@@ -67,11 +66,7 @@ export function SidebarNeedsYou(props: {
     now: props.now,
     delegatedUnderParent: props.delegatedUnderParent,
     environments: props.environments,
-    lastVisitedAt: (thread) =>
-      resolveThreadLastVisitedAt(
-        thread.lastVisitedAt,
-        localLastVisitedAtById[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],
-      ),
+    lastVisitedAt: needsYouLastVisitedAt(localLastVisitedAtById),
   });
   if (threads.length === 0) return null;
 
