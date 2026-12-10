@@ -1,14 +1,10 @@
+import { createMemoryHistory } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { DraftId } from "./composerDraftStore";
-import {
-  closeStartupRestore,
-  readLastOpenThread,
-  readStartupThread,
-  recordLastOpenThread,
-} from "./lastOpenThread";
+import { readLastOpenThread, recordLastOpenThread, reopenLastThread } from "./lastOpenThread";
 import { createMemoryStorage } from "./lib/storage";
 
 const threadRef = scopeThreadRef("env-1" as EnvironmentId, "thread-1" as ThreadId);
@@ -42,11 +38,25 @@ describe("last open thread", () => {
     expect(readLastOpenThread(storage)).toBeNull();
   });
 
-  it("restores only while the first page is loading", () => {
+  it("starts the app on the saved thread", () => {
     const storage = createMemoryStorage();
     recordLastOpenThread({ kind: "server", threadRef }, storage);
-    expect(readStartupThread(storage)).toEqual(threadRef);
-    closeStartupRestore();
-    expect(readStartupThread(storage)).toBeNull();
+    const history = createMemoryHistory({ initialEntries: ["/"] });
+    reopenLastThread(history, storage);
+    expect(history.location.pathname).toBe("/env-1/thread-1");
+  });
+
+  it("leaves a launch that already names a page alone", () => {
+    const storage = createMemoryStorage();
+    recordLastOpenThread({ kind: "server", threadRef }, storage);
+    const history = createMemoryHistory({ initialEntries: ["/settings/general"] });
+    reopenLastThread(history, storage);
+    expect(history.location.pathname).toBe("/settings/general");
+  });
+
+  it("starts on the start page when nothing is saved", () => {
+    const history = createMemoryHistory({ initialEntries: ["/"] });
+    reopenLastThread(history, createMemoryStorage());
+    expect(history.location.pathname).toBe("/");
   });
 });
