@@ -1,8 +1,9 @@
+import { arrayMove } from "@dnd-kit/sortable";
 import type { SidebarSpace, SidebarSpaceSection } from "@t3tools/contracts";
 
 import type { SidebarProjectSnapshot } from "./sidebarProjectGrouping";
 
-type Sections = readonly SidebarSpaceSection[];
+export type SpaceSections = readonly SidebarSpaceSection[];
 type SpaceGroup = Pick<SidebarProjectSnapshot, "projectKey"> & {
   memberProjects: ReadonlyArray<{ physicalProjectKey: string }>;
 };
@@ -31,33 +32,40 @@ export function isSpaceScopeActive(
   return spaceScopeKeys.every((key) => scope.has(key));
 }
 
-export function spaceHasGroup(space: Pick<SidebarSpace, "projectKeys">, group: SpaceGroup) {
-  return physicalKeysOf(group).some((key) => space.projectKeys.includes(key));
-}
-
-function move<T>(items: readonly T[], index: number, delta: -1 | 1): T[] {
+function move<T>(items: readonly T[], index: number, delta: -1 | 1): readonly T[] {
   const target = index + delta;
-  if (index < 0 || target < 0 || target >= items.length) return [...items];
-  const next = [...items];
-  [next[index], next[target]] = [next[target]!, next[index]!];
-  return next;
+  if (index < 0 || target < 0 || target >= items.length) return items;
+  return arrayMove([...items], index, target);
 }
 
-export function addSection(sections: Sections, section: { id: string; name: string }): Sections {
-  const name = section.name.trim();
-  if (!name) return sections;
-  return [...sections, { id: section.id, name, spaces: [] }];
+function updateSection(
+  sections: SpaceSections,
+  sectionId: string,
+  update: (section: SidebarSpaceSection) => SidebarSpaceSection,
+): SpaceSections {
+  return sections.map((section) => (section.id === sectionId ? update(section) : section));
 }
 
-export function renameSection(sections: Sections, sectionId: string, name: string): Sections {
-  const trimmed = name.trim();
-  if (!trimmed) return sections;
-  return sections.map((section) =>
-    section.id === sectionId ? { ...section, name: trimmed } : section,
-  );
+function updateSpace(
+  sections: SpaceSections,
+  spaceId: string,
+  update: (space: SidebarSpace) => SidebarSpace,
+): SpaceSections {
+  return sections.map((section) => ({
+    ...section,
+    spaces: section.spaces.map((space) => (space.id === spaceId ? update(space) : space)),
+  }));
 }
 
-export function moveSection(sections: Sections, sectionId: string, delta: -1 | 1): Sections {
+export function addSection(sections: SpaceSections, id: string, name: string): SpaceSections {
+  return [...sections, { id, name, spaces: [] }];
+}
+
+export function renameSection(sections: SpaceSections, sectionId: string, name: string) {
+  return updateSection(sections, sectionId, (section) => ({ ...section, name }));
+}
+
+export function moveSection(sections: SpaceSections, sectionId: string, delta: -1 | 1) {
   return move(
     sections,
     sections.findIndex((section) => section.id === sectionId),
@@ -65,53 +73,35 @@ export function moveSection(sections: Sections, sectionId: string, delta: -1 | 1
   );
 }
 
-/** Drops the heading and its spaces from the sidebar; projects and threads are untouched. */
-export function removeSection(sections: Sections, sectionId: string): Sections {
+export function removeSection(sections: SpaceSections, sectionId: string): SpaceSections {
   return sections.filter((section) => section.id !== sectionId);
 }
 
-export function addSpace(sections: Sections, sectionId: string, space: SidebarSpace): Sections {
-  return sections.map((section) =>
-    section.id === sectionId ? { ...section, spaces: [...section.spaces, space] } : section,
-  );
-}
-
-function updateSpace(
-  sections: Sections,
-  spaceId: string,
-  update: (space: SidebarSpace) => SidebarSpace,
-): Sections {
-  return sections.map((section) => ({
+export function addSpace(sections: SpaceSections, sectionId: string, space: SidebarSpace) {
+  return updateSection(sections, sectionId, (section) => ({
     ...section,
-    spaces: section.spaces.map((space) => (space.id === spaceId ? update(space) : space)),
+    spaces: [...section.spaces, space],
   }));
 }
 
-export function renameSpace(sections: Sections, spaceId: string, name: string): Sections {
-  const trimmed = name.trim();
-  if (!trimmed) return sections;
-  return updateSpace(sections, spaceId, (space) => ({ ...space, name: trimmed }));
+export function renameSpace(sections: SpaceSections, spaceId: string, name: string) {
+  return updateSpace(sections, spaceId, (space) => ({ ...space, name }));
 }
 
-export function setSpaceIcon(sections: Sections, spaceId: string, icon: string): Sections {
-  const trimmed = icon.trim();
+export function setSpaceIcon(sections: SpaceSections, spaceId: string, icon: string) {
   return updateSpace(sections, spaceId, ({ icon: _icon, ...space }) =>
-    trimmed ? { ...space, icon: trimmed } : space,
+    icon ? { ...space, icon } : space,
   );
 }
 
-export function addGroupToSpace(sections: Sections, spaceId: string, group: SpaceGroup): Sections {
+export function addGroupToSpace(sections: SpaceSections, spaceId: string, group: SpaceGroup) {
   return updateSpace(sections, spaceId, (space) => ({
     ...space,
     projectKeys: [...new Set([...space.projectKeys, ...physicalKeysOf(group)])],
   }));
 }
 
-export function removeGroupFromSpace(
-  sections: Sections,
-  spaceId: string,
-  group: SpaceGroup,
-): Sections {
+export function removeGroupFromSpace(sections: SpaceSections, spaceId: string, group: SpaceGroup) {
   const drop = new Set(physicalKeysOf(group));
   return updateSpace(sections, spaceId, (space) => ({
     ...space,
@@ -119,29 +109,20 @@ export function removeGroupFromSpace(
   }));
 }
 
-export function moveSpace(sections: Sections, spaceId: string, delta: -1 | 1): Sections {
-  return sections.map((section) => ({
-    ...section,
-    spaces: move(
-      section.spaces,
-      section.spaces.findIndex((space) => space.id === spaceId),
-      delta,
-    ),
-  }));
+export function moveSpace(sections: SpaceSections, spaceId: string, delta: -1 | 1) {
+  return sections.map((section) => {
+    const index = section.spaces.findIndex((space) => space.id === spaceId);
+    return index < 0 ? section : { ...section, spaces: move(section.spaces, index, delta) };
+  });
 }
 
-export function moveSpaceToSection(
-  sections: Sections,
-  spaceId: string,
-  sectionId: string,
-): Sections {
+export function moveSpaceToSection(sections: SpaceSections, spaceId: string, sectionId: string) {
   const space = sections.flatMap((section) => section.spaces).find((s) => s.id === spaceId);
   if (!space || !sections.some((section) => section.id === sectionId)) return sections;
   return addSpace(removeSpace(sections, spaceId), sectionId, space);
 }
 
-/** Removes the space from the sidebar only. */
-export function removeSpace(sections: Sections, spaceId: string): Sections {
+export function removeSpace(sections: SpaceSections, spaceId: string): SpaceSections {
   return sections.map((section) => ({
     ...section,
     spaces: section.spaces.filter((space) => space.id !== spaceId),

@@ -2,10 +2,11 @@ import type { ContextMenuItem, SidebarSpace, SidebarSpaceSection } from "@t3tool
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { useGT } from "gt-react";
 import { EllipsisIcon, LayersIcon, PlusIcon } from "lucide-react";
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { cn, randomUUID } from "../../lib/utils";
 import { readLocalApi } from "../../localApi";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
@@ -25,76 +26,72 @@ import {
   renameSpace,
   resolveSpaceScopeKeys,
   setSpaceIcon,
-  spaceHasGroup,
+  type SpaceSections,
 } from "../../sidebarSpaces.logic";
-import { SidebarInput } from "../ui/sidebar";
+import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ThreadRenameInput } from "./SidebarThreadRow";
 
-type Sections = readonly SidebarSpaceSection[];
-type Editing =
-  | { kind: "new-section" }
-  | { kind: "section"; id: string }
-  | { kind: "space"; id: string }
-  | { kind: "icon"; id: string };
+type Update = (sections: SpaceSections) => SpaceSections;
+type MenuEntry = {
+  label: string;
+  run?: () => void;
+  children?: readonly MenuEntry[];
+  header?: boolean;
+  destructive?: boolean;
+  separatorBefore?: boolean;
+};
+type Editing = {
+  id: string;
+  value: string;
+  label: string;
+  allowEmpty?: boolean;
+  apply: (sections: SpaceSections, value: string) => SpaceSections;
+};
 
-const EMPTY_SECTIONS: Sections = [];
-
-async function pickFromMenu(event: MouseEvent, items: readonly ContextMenuItem[]) {
+async function showMenu(event: MouseEvent, entries: readonly MenuEntry[]) {
   event.preventDefault();
   const api = readLocalApi();
-  if (!api || items.length === 0) return null;
+  if (!api || entries.length === 0) return;
+  const runs = new Map<string, () => void>();
+  const toItems = (list: readonly MenuEntry[], prefix: string): ContextMenuItem[] =>
+    list.map(({ run, children, ...entry }, index) => {
+      const id = `${prefix}${index}`;
+      if (run) runs.set(id, run);
+      return { ...entry, id, ...(children ? { children: toItems(children, `${id}.`) } : {}) };
+    });
+  const items = toItems(entries, "");
+  const position = { x: event.clientX, y: event.clientY };
   const clicked = await settlePromise(() =>
-    api.contextMenu.show(items, { x: event.clientX, y: event.clientY }, contextMenuSourceOf(event)),
+    api.contextMenu.show(items, position, contextMenuSourceOf(event)),
   );
-  return clicked._tag === "Success" ? clicked.value : null;
+  if (clicked._tag === "Success" && clicked.value) runs.get(clicked.value)?.();
 }
 
-function InlineNameInput(props: {
-  initial: string;
-  placeholder: string;
-  onCommit: (value: string) => void;
-  onCancel: () => void;
-}) {
-  // Enter and Escape unmount the input, and removal can still fire blur; settle once.
-  const settled = useRef(false);
-  const settle = (action: () => void) => {
-    if (settled.current) return;
-    settled.current = true;
-    action();
-  };
-  return (
-    <SidebarInput
-      autoFocus
-      defaultValue={props.initial}
-      placeholder={props.placeholder}
-      onBlur={(event) => {
-        const value = event.currentTarget.value;
-        settle(() => props.onCommit(value));
-      }}
-      onKeyDown={(event) => {
-        const value = event.currentTarget.value;
-        if (event.key === "Enter") settle(() => props.onCommit(value));
-        if (event.key === "Escape") settle(props.onCancel);
-      }}
-    />
-  );
-}
-
-function HoverIconButton(props: {
+function RowIconButton(props: {
   label: string;
   onClick: (event: MouseEvent) => void;
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={props.label}
-      onClick={props.onClick}
-      className="flex size-5 shrink-0 items-center justify-center rounded-sm text-sidebar-muted-foreground opacity-0 group-hover/space-row:opacity-100 hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:opacity-100"
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label={props.label}
+          onClick={props.onClick}
+        />
+      }
+      label={props.label}
     >
       {props.children}
-    </button>
+    </SharedTooltipTrigger>
   );
 }
+
+const revealOnRowHover =
+  "flex opacity-0 focus-within:opacity-100 group-hover/space-row:opacity-100 pointer-coarse:opacity-100";
 
 export function SidebarSpaces(props: {
   projectGroups: readonly SidebarProjectSnapshot[];
@@ -102,218 +99,228 @@ export function SidebarSpaces(props: {
   onSetProjectScopeKeys: (keys: readonly string[]) => void;
 }) {
   const gt = useGT();
-  const sections =
-    usePrimarySettings((settings) => settings.sidebarSpaceSections) ?? EMPTY_SECTIONS;
+  const sections = usePrimarySettings((settings) => settings.sidebarSpaceSections);
   const updateSettings = useUpdatePrimarySettings();
   const [editing, setEditing] = useState<Editing | null>(null);
-  const save = (next: Sections) => updateSettings({ sidebarSpaceSections: [...next] });
-  const groupByKey = new Map(props.projectGroups.map((group) => [group.projectKey, group]));
-  const projectItems = (prefix: string, groups: readonly SidebarProjectSnapshot[]) =>
-    groups.map((group) => ({ id: `${prefix}${group.projectKey}`, label: group.displayName }));
-
-  const commitEdit = (value: string) => {
+  // Stable, so a menu that resolves after a remote edit still applies to the latest sections.
+  const save = useStableCallback((update: Update) =>
+    updateSettings({ sidebarSpaceSections: update(sections) }),
+  );
+  const startEditing = (next: Omit<Editing, "value"> & { value?: string }) =>
+    setEditing({ value: "", ...next });
+  const commitEdit = () => {
     if (!editing) return;
-    if (editing.kind === "new-section") {
-      save(addSection(sections, { id: randomUUID(), name: value }));
-    } else if (editing.kind === "section") {
-      save(renameSection(sections, editing.id, value));
-    } else if (editing.kind === "space") {
-      save(renameSpace(sections, editing.id, value));
-    } else {
-      save(setSpaceIcon(sections, editing.id, value));
-    }
+    const value = editing.value.trim();
+    if (value || editing.allowEmpty) save((current) => editing.apply(current, value));
     setEditing(null);
   };
+  const editor = (id: string) =>
+    editing?.id === id ? (
+      <div key={id} className="flex h-8 items-center px-1">
+        <ThreadRenameInput
+          title={editing.value}
+          ariaLabel={editing.label}
+          placeholder={editing.label}
+          onTitleChange={(value) => setEditing({ ...editing, value })}
+          onCommit={commitEdit}
+          onCancel={() => setEditing(null)}
+        />
+      </div>
+    ) : null;
+  const projectEntries = (
+    groups: readonly SidebarProjectSnapshot[],
+    run: (group: SidebarProjectSnapshot) => void,
+  ) => groups.map((group) => ({ label: group.displayName, run: () => run(group) }));
 
-  const openSectionAddMenu = async (event: MouseEvent, section: SidebarSpaceSection) => {
-    const picked = await pickFromMenu(event, [
-      { id: "header", label: gt`Add a project as a space`, header: true },
-      ...projectItems("new:", props.projectGroups),
-    ]);
-    const group = picked?.startsWith("new:") ? groupByKey.get(picked.slice(4)) : undefined;
-    if (!group) return;
-    const space: SidebarSpace = {
-      id: randomUUID(),
-      name: group.displayName,
-      projectKeys: physicalKeysOf(group),
-    };
-    save(addSpace(sections, section.id, space));
-  };
+  const sectionAddEntries = (section: SidebarSpaceSection): MenuEntry[] => [
+    { label: gt`Add a project as a space`, header: true },
+    ...projectEntries(props.projectGroups, (group) => {
+      const space = {
+        id: randomUUID(),
+        name: group.displayName,
+        projectKeys: physicalKeysOf(group),
+      };
+      save((current) => addSpace(current, section.id, space));
+    }),
+  ];
 
-  const openSectionMenu = async (event: MouseEvent, section: SidebarSpaceSection) => {
-    const picked = await pickFromMenu(event, [
-      { id: "rename", label: gt`Rename section` },
-      { id: "up", label: gt`Move up` },
-      { id: "down", label: gt`Move down` },
-      {
-        id: "remove",
-        label: gt`Remove section from sidebar`,
-        destructive: true,
-        separatorBefore: true,
-      },
-    ]);
-    if (picked === "rename") setEditing({ kind: "section", id: section.id });
-    if (picked === "up" || picked === "down") {
-      save(moveSection(sections, section.id, picked === "up" ? -1 : 1));
-    }
-    if (picked === "remove") save(removeSection(sections, section.id));
-  };
+  const sectionEntries = (section: SidebarSpaceSection): MenuEntry[] => [
+    {
+      label: gt`Rename section`,
+      run: () =>
+        startEditing({
+          id: `section:${section.id}`,
+          value: section.name,
+          label: gt`Section name`,
+          apply: (current, name) => renameSection(current, section.id, name),
+        }),
+    },
+    { label: gt`Move up`, run: () => save((current) => moveSection(current, section.id, -1)) },
+    { label: gt`Move down`, run: () => save((current) => moveSection(current, section.id, 1)) },
+    {
+      label: gt`Remove section from sidebar`,
+      destructive: true,
+      separatorBefore: true,
+      run: () => save((current) => removeSection(current, section.id)),
+    },
+  ];
 
-  const openSpaceMenu = async (
-    event: MouseEvent,
+  const spaceEntries = (
     section: SidebarSpaceSection,
     space: SidebarSpace,
-  ) => {
-    const inSpace = props.projectGroups.filter((group) => spaceHasGroup(space, group));
-    const notInSpace = props.projectGroups.filter((group) => !spaceHasGroup(space, group));
+    scopeKeys: readonly string[],
+  ): MenuEntry[] => {
+    const inSpace = props.projectGroups.filter((group) => scopeKeys.includes(group.projectKey));
+    const notInSpace = props.projectGroups.filter((group) => !scopeKeys.includes(group.projectKey));
     const otherSections = sections.filter((candidate) => candidate.id !== section.id);
-    const picked = await pickFromMenu(event, [
-      { id: "rename", label: gt`Rename` },
-      { id: "icon", label: gt`Change icon` },
+    return [
+      {
+        label: gt`Rename`,
+        run: () =>
+          startEditing({
+            id: `space:${space.id}`,
+            value: space.name,
+            label: gt`Space name`,
+            apply: (current, name) => renameSpace(current, space.id, name),
+          }),
+      },
+      {
+        label: gt`Change icon`,
+        run: () =>
+          startEditing({
+            id: `space:${space.id}`,
+            value: space.icon ?? "",
+            label: gt`Emoji or letter`,
+            allowEmpty: true,
+            apply: (current, icon) => setSpaceIcon(current, space.id, icon),
+          }),
+      },
       ...(notInSpace.length > 0
-        ? [{ id: "add", label: gt`Add project`, children: projectItems("add:", notInSpace) }]
+        ? [
+            {
+              label: gt`Add project`,
+              children: projectEntries(notInSpace, (group) =>
+                save((current) => addGroupToSpace(current, space.id, group)),
+              ),
+            },
+          ]
         : []),
       ...(inSpace.length > 1
-        ? [{ id: "drop", label: gt`Remove project`, children: projectItems("drop:", inSpace) }]
+        ? [
+            {
+              label: gt`Remove project`,
+              children: projectEntries(inSpace, (group) =>
+                save((current) => removeGroupFromSpace(current, space.id, group)),
+              ),
+            },
+          ]
         : []),
       ...(otherSections.length > 0
         ? [
             {
-              id: "to",
               label: gt`Move to section`,
               children: otherSections.map((target) => ({
-                id: `to:${target.id}`,
                 label: target.name,
+                run: () => save((current) => moveSpaceToSection(current, space.id, target.id)),
               })),
             },
           ]
         : []),
-      { id: "up", label: gt`Move up` },
-      { id: "down", label: gt`Move down` },
-      { id: "remove", label: gt`Remove from sidebar`, destructive: true, separatorBefore: true },
-    ]);
-    if (!picked) return;
-    if (picked === "rename") setEditing({ kind: "space", id: space.id });
-    else if (picked === "icon") setEditing({ kind: "icon", id: space.id });
-    else if (picked === "up" || picked === "down") {
-      save(moveSpace(sections, space.id, picked === "up" ? -1 : 1));
-    } else if (picked === "remove") save(removeSpace(sections, space.id));
-    else if (picked.startsWith("to:"))
-      save(moveSpaceToSection(sections, space.id, picked.slice(3)));
-    else {
-      const group = groupByKey.get(picked.slice(picked.indexOf(":") + 1));
-      if (!group) return;
-      save(
-        picked.startsWith("add:")
-          ? addGroupToSpace(sections, space.id, group)
-          : removeGroupFromSpace(sections, space.id, group),
-      );
-    }
+      { label: gt`Move up`, run: () => save((current) => moveSpace(current, space.id, -1)) },
+      { label: gt`Move down`, run: () => save((current) => moveSpace(current, space.id, 1)) },
+      {
+        label: gt`Remove from sidebar`,
+        destructive: true,
+        separatorBefore: true,
+        run: () => save((current) => removeSpace(current, space.id)),
+      },
+    ];
   };
 
   return (
     <div className="flex flex-col gap-0.5 px-0.5 pb-2" data-testid="sidebar-spaces">
       {sections.map((section) => (
         <div key={section.id} className="flex flex-col">
-          {editing?.kind === "section" && editing.id === section.id ? (
-            <InlineNameInput
-              initial={section.name}
-              placeholder={gt`Section name`}
-              onCommit={commitEdit}
-              onCancel={() => setEditing(null)}
-            />
-          ) : (
+          {editor(`section:${section.id}`) ?? (
             <div
               className="group/space-row flex h-7 items-center gap-1 px-2 text-xs font-medium text-sidebar-muted-foreground"
-              onContextMenu={(event) => void openSectionMenu(event, section)}
+              onContextMenu={(event) => void showMenu(event, sectionEntries(section))}
             >
               <span className="min-w-0 truncate">{section.name}</span>
               <span aria-hidden className="h-px min-w-2 flex-1 bg-sidebar-border/50" />
-              <HoverIconButton
-                label={gt`Section options`}
-                onClick={(event) => void openSectionMenu(event, section)}
+              <span className={revealOnRowHover}>
+                <RowIconButton
+                  label={gt`Section options`}
+                  onClick={(event) => void showMenu(event, sectionEntries(section))}
+                >
+                  <EllipsisIcon aria-hidden />
+                </RowIconButton>
+              </span>
+              <RowIconButton
+                label={gt`Add space to ${section.name}`}
+                onClick={(event) => void showMenu(event, sectionAddEntries(section))}
               >
-                <EllipsisIcon className="size-3.5" />
-              </HoverIconButton>
-              <button
-                type="button"
-                aria-label={gt`Add space to ${section.name}`}
-                onClick={(event) => void openSectionAddMenu(event, section)}
-                className="flex size-5 shrink-0 items-center justify-center rounded-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
-              >
-                <PlusIcon className="size-3.5" />
-              </button>
+                <PlusIcon aria-hidden />
+              </RowIconButton>
             </div>
           )}
           {section.spaces.map((space) => {
             const scopeKeys = resolveSpaceScopeKeys(space, props.projectGroups);
             const active = isSpaceScopeActive(scopeKeys, props.projectScopeKeys);
-            if (
-              (editing?.kind === "space" || editing?.kind === "icon") &&
-              editing.id === space.id
-            ) {
-              return (
-                <InlineNameInput
-                  key={space.id}
-                  initial={editing.kind === "space" ? space.name : (space.icon ?? "")}
-                  placeholder={editing.kind === "space" ? gt`Space name` : gt`Emoji or letter`}
-                  onCommit={commitEdit}
-                  onCancel={() => setEditing(null)}
-                />
-              );
-            }
+            const openMenu = (event: MouseEvent) =>
+              void showMenu(event, spaceEntries(section, space, scopeKeys));
             return (
-              <div
-                key={space.id}
-                className={cn(
-                  "group/space-row flex h-8 items-center gap-1 rounded-(--control-radius) pe-1 hover:bg-sidebar-row-hover",
-                  active &&
-                    "bg-sidebar-row-active light:ring-1 light:ring-inset light:ring-sidebar-border/70",
-                )}
-                onContextMenu={(event) => void openSpaceMenu(event, section, space)}
-              >
-                <button
-                  type="button"
-                  data-testid="sidebar-space"
-                  aria-pressed={active}
-                  disabled={scopeKeys.length === 0}
-                  onClick={() => props.onSetProjectScopeKeys(active ? [] : scopeKeys)}
-                  className="flex h-full min-w-0 flex-1 items-center gap-2.5 px-(--sidebar-row-content-inset) text-left text-sm text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
+              editor(`space:${space.id}`) ?? (
+                <div
+                  key={space.id}
+                  className={cn(
+                    "group/space-row flex h-8 items-center gap-1 rounded-(--control-radius) pe-1 hover:bg-sidebar-row-hover",
+                    active &&
+                      "bg-sidebar-row-active light:ring-1 light:ring-inset light:ring-sidebar-border/70",
+                  )}
+                  onContextMenu={openMenu}
                 >
-                  <span
-                    aria-hidden
-                    className="flex size-4 shrink-0 items-center justify-center text-xs"
+                  <button
+                    type="button"
+                    data-testid="sidebar-space"
+                    aria-pressed={active}
+                    disabled={scopeKeys.length === 0}
+                    onClick={() => props.onSetProjectScopeKeys(active ? [] : scopeKeys)}
+                    className="flex h-full min-w-0 flex-1 items-center gap-2.5 px-(--sidebar-row-content-inset) text-left text-sm text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
                   >
-                    {space.icon ?? (
-                      <LayersIcon className="size-3.5 text-sidebar-muted-foreground" />
-                    )}
+                    <span
+                      aria-hidden
+                      className="flex size-4 shrink-0 items-center justify-center text-xs"
+                    >
+                      {space.icon ?? (
+                        <LayersIcon className="size-3.5 text-sidebar-muted-foreground" />
+                      )}
+                    </span>
+                    <span className={cn("min-w-0 truncate", active && "font-medium")}>
+                      {space.name}
+                    </span>
+                  </button>
+                  <span className={revealOnRowHover}>
+                    <RowIconButton label={gt`Space options`} onClick={openMenu}>
+                      <EllipsisIcon aria-hidden />
+                    </RowIconButton>
                   </span>
-                  <span className={cn("min-w-0 truncate", active && "font-medium")}>
-                    {space.name}
-                  </span>
-                </button>
-                <HoverIconButton
-                  label={gt`Space options`}
-                  onClick={(event) => void openSpaceMenu(event, section, space)}
-                >
-                  <EllipsisIcon className="size-3.5" />
-                </HoverIconButton>
-              </div>
+                </div>
+              )
             );
           })}
         </div>
       ))}
-      {editing?.kind === "new-section" ? (
-        <InlineNameInput
-          initial=""
-          placeholder={gt`Section name`}
-          onCommit={commitEdit}
-          onCancel={() => setEditing(null)}
-        />
-      ) : (
+      {editor("new-section") ?? (
         <button
           type="button"
-          onClick={() => setEditing({ kind: "new-section" })}
+          onClick={() =>
+            startEditing({
+              id: "new-section",
+              label: gt`Section name`,
+              apply: (current, name) => addSection(current, randomUUID(), name),
+            })
+          }
           className="flex h-7 items-center gap-1.5 rounded-(--control-radius) px-2 text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground"
         >
           <PlusIcon className="size-3.5" />
