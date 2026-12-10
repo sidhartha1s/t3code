@@ -153,6 +153,22 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
   { kind: "at", day: "monday", time: "09:00" },
 ];
 
+export const SidebarSpace = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  icon: Schema.optionalKey(Schema.String),
+  /** Physical project keys, so a space survives each device's own grouping mode. */
+  projectKeys: Schema.Array(Schema.String),
+});
+export type SidebarSpace = typeof SidebarSpace.Type;
+export const SidebarSpaceSection = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  spaces: Schema.Array(SidebarSpace),
+});
+export type SidebarSpaceSection = typeof SidebarSpaceSection.Type;
+export const SidebarSpaceSections = Schema.Array(SidebarSpaceSection);
+
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
 export const GlassOpacity = Schema.Int.check(
@@ -1563,6 +1579,7 @@ export const ServerSettings = Schema.Struct({
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
+  sidebarSpaceSections: SidebarSpaceSections.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Clients hide threads with these tags while `hideTaggedThreads` is on. Bad entries drop alone, so a hand edit cannot reset settings. */
   hiddenThreadTags: Schema.Array(Schema.Unknown).pipe(
     Schema.decodeTo(
@@ -2280,6 +2297,7 @@ export const ServerSettingsPatch = Schema.Struct({
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
+  sidebarSpaceSections: Schema.optionalKey(SidebarSpaceSections),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
   guestSharingEnabled: Schema.optionalKey(Schema.Boolean),
