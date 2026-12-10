@@ -26,8 +26,9 @@ function needsYouSince(
 }
 
 /**
- * Every listed thread across projects that needs the user, oldest wait first. Settled and
- * snoozed threads are left out the way the sidebar shelves them.
+ * Every listed thread across projects that needs the user: decisions and replies first, then
+ * reviews, then unread results, oldest wait first within each. Settled and snoozed threads are
+ * left out the way the sidebar shelves them.
  */
 export function selectNeedsYouThreads<T extends EnvironmentThreadShell>(input: {
   readonly threads: readonly T[];
@@ -37,9 +38,14 @@ export function selectNeedsYouThreads<T extends EnvironmentThreadShell>(input: {
   readonly lastVisitedAt: (thread: T) => string | undefined;
 }): T[] {
   // Filter the whole list first: a moved thread's old copy hides only while its continuation lists.
+  const rank = new Map<T, number>();
   const waiting = filterVisibleThreadListThreads(input.threads, {
     delegatedUnderParent: input.delegatedUnderParent,
-  }).filter((thread) => threadNeedsYou({ ...thread, lastVisitedAt: input.lastVisitedAt(thread) }));
+  }).filter((thread) => {
+    const urgency = threadNeedsYou({ ...thread, lastVisitedAt: input.lastVisitedAt(thread) });
+    if (urgency !== null) rank.set(thread, urgency);
+    return urgency !== null;
+  });
   if (waiting.length === 0) return [];
   const { pinnedThreads, activeThreads, workingThreads } = partitionThreadList({
     threads: waiting,
@@ -50,6 +56,7 @@ export function selectNeedsYouThreads<T extends EnvironmentThreadShell>(input: {
   });
   return [...pinnedThreads, ...activeThreads, ...workingThreads].sort(
     (left, right) =>
+      rank.get(left)! - rank.get(right)! ||
       needsYouSince(left) - needsYouSince(right) ||
       left.id.localeCompare(right.id) ||
       left.environmentId.localeCompare(right.environmentId),
