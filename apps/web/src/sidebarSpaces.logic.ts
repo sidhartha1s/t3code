@@ -76,7 +76,7 @@ export function addSpace(sections: Sections, sectionId: string, space: SidebarSp
   );
 }
 
-export function updateSpace(
+function updateSpace(
   sections: Sections,
   spaceId: string,
   update: (space: SidebarSpace) => SidebarSpace,
