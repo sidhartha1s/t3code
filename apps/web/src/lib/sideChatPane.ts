@@ -63,6 +63,21 @@ export function canOpenThreadInPanel(
   return host.environmentId === threadRef.environmentId && host.threadId !== threadRef.threadId;
 }
 
+/** Opens `threadRef` as a tab beside `panelRef`, when that panel can show it. */
+export function openThreadBeside(threadRef: ScopedThreadRef, panelRef: ScopedThreadRef | null) {
+  if (canOpenThreadInPanel(threadRef, panelRef))
+    useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
+}
+
+/** Whether `threadRef` is the tab showing in `panelRef`'s open panel. */
+export function isThreadOpenBeside(threadRef: ScopedThreadRef, panelRef: ScopedThreadRef): boolean {
+  const surface = selectActiveRightPanelSurface(
+    useRightPanelStore.getState().byThreadKey,
+    rightPanelHostRef(panelRef),
+  );
+  return surface?.kind === "thread" && surface.threadId === threadRef.threadId;
+}
+
 /**
  * Opens a side chat or subagent where the click asked: as a tab beside `panelRef`, the thread the
  * click happened in, or on the main screen through `navigate`. Returns where it went.
