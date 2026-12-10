@@ -3,6 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import { useId } from "react";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, CircleDashedIcon } from "lucide-react";
 
@@ -39,6 +40,7 @@ export function SidebarMovingDock(props: {
   onContextMenu: OpenContextMenu;
 }) {
   const gt = useGT();
+  const headingId = useId();
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, false, Schema.Boolean);
   // Stable, so the rows skip the Sidebar's re-renders.
   const openThread = useStableCallback((threadRef: ScopedThreadRef) =>
@@ -50,14 +52,15 @@ export function SidebarMovingDock(props: {
   const hiddenCount = threads.length - shown.length;
 
   return (
-    <SidebarGroup className="shrink-0" data-testid="sidebar-moving-dock">
-      <div className="flex h-6 items-center gap-2 px-2 text-xs font-medium text-sidebar-muted-foreground">
-        <span className="min-w-0 flex-1 truncate">
+    // Capped so an expanded dock scrolls inside itself instead of squeezing the list and footer.
+    <SidebarGroup className="max-h-[40svh] min-h-0 shrink-0" data-testid="sidebar-moving-dock">
+      <div className="flex h-6 shrink-0 items-center gap-2 px-2 text-xs font-medium text-sidebar-muted-foreground">
+        <span id={headingId} className="min-w-0 flex-1 truncate">
           {gt({ context: "sidebar dock: threads at work in every project" })`Moving`}
         </span>
         <span className="font-normal tabular-nums">{threads.length}</span>
       </div>
-      <SidebarMenu>
+      <SidebarMenu aria-labelledby={headingId} className="min-h-0 overflow-y-auto">
         {shown.map((thread) => {
           const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
           return (
