@@ -113,6 +113,7 @@ import { isModelPickerOpen } from "../modelPickerVisibility";
 import { isMacPlatform } from "~/lib/utils";
 import { readLocalApi } from "../localApi";
 import { SidebarSpaces } from "./sidebar/SidebarSpaces";
+import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
 import { configuredHostedAppUrl } from "../hostedPairing";
 import { useSidebarPendingFileDropStore } from "../sidebarPendingFileDropStore";
 import { SidebarFolderDrop } from "./sidebar/SidebarFolderDrop";
@@ -3054,10 +3055,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           await handleMultiSelectContextMenu(position, source);
           return;
         }
-        // Search results also reach threads in collapsed shelves, which are not rendered rows.
+        // Search results also reach threads in collapsed shelves, which are not rendered rows,
+        // and Needs you lists threads from projects outside the scope.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          readThreadShell(threadRef);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3563,6 +3566,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             projectGroups={scopeGroups}
             projectScopeKeys={projectScopeKeys}
             onSetProjectScopeKeys={setProjectScopeKeys}
+          />
+        )}
+        {isSearchingThreads ? null : (
+          <SidebarNeedsYou
+            threads={threads}
+            now={snoozeNow}
+            delegatedUnderParent={delegatedUnderParent}
+            environments={serverConfigs}
+            routeRowThreadKey={routeRowThreadKey}
+            routeThreadKey={routeThreadKey}
+            layout={rowLayout}
+            timestampFormat={timestampFormat}
+            readOpensPullRequestsInRightPanel={readOpensPullRequestsInRightPanel}
+            projectByKey={projectByKey}
+            projectIconFallbacksByKey={projectIconFallbacksByKey}
+            projectDisplayNameByKey={projectDisplayNameByKey}
+            environmentLabelById={environmentLabelById}
+            environmentMachineById={environmentMachineById}
+            providerEntriesByEnvironment={providerEntriesByEnvironment}
+            onThreadActivate={navigateToThread}
+            onContextMenu={handleSearchResultContextMenu}
+            onSettle={attemptSettleStable}
+            onSnooze={attemptSnooze}
+            onUnpin={attemptUnpin}
+            onAcknowledgeWoke={acknowledgeWoke}
+            onFileDropThreads={handleThreadFileDrop}
           />
         )}
         <SidebarGroup className="flex-1" role="presentation">
