@@ -9,6 +9,7 @@ import * as Schema from "effect/Schema";
 import type { ComponentProps } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useStableCallback } from "../../hooks/useStableCallback";
 import { attachSidebarTree } from "../../lib/sidebarTree";
 import { useThreadShell } from "../../state/entities";
 import { useUiStateStore } from "../../uiStateStore";
@@ -56,6 +57,11 @@ export function SidebarNeedsYou(props: {
   const gt = useGT();
   const [expanded, setExpanded] = useLocalStorage(EXPANDED_KEY, true, Schema.Boolean);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
+  // Stable, so the memoized rows skip Sidebar re-renders like the main list's rows do.
+  const openThread = useStableCallback(
+    (_event: unknown, threadRef: Parameters<RowProps["onThreadActivate"]>[0]) =>
+      props.onThreadActivate(threadRef),
+  );
   const threads = selectNeedsYouThreads({
     threads: props.threads,
     now: props.now,
@@ -68,8 +74,6 @@ export function SidebarNeedsYou(props: {
       ),
   });
   if (threads.length === 0) return null;
-  const openThread = (_event: unknown, threadRef: Parameters<RowProps["onThreadActivate"]>[0]) =>
-    props.onThreadActivate(threadRef);
 
   return (
     <SidebarGroup role="presentation">

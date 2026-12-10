@@ -864,8 +864,11 @@ export interface ThreadStatusPill {
   colorClass: string;
   dotClass: string;
   pulse: boolean;
-  /** The thread waits on the user: a decision, a reply, or a result they have not read. */
-  needsYou: boolean;
+  /**
+   * How urgently the thread waits on the user, or null when it does not: 0 blocks on a decision
+   * or reply, 1 asks for a review (a failure or a plan), 2 is a result they have not read.
+   */
+  needsYou: 0 | 1 | 2 | null;
 }
 
 type ThreadStatusInput = Pick<
@@ -1265,7 +1268,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-amber-600 dark:text-amber-300/90",
       dotClass: "bg-amber-500 dark:bg-amber-300/90",
       pulse: false,
-      needsYou: true,
+      needsYou: 0,
     };
   }
 
@@ -1275,7 +1278,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-indigo-600 dark:text-indigo-300/90",
       dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
       pulse: false,
-      needsYou: true,
+      needsYou: 0,
     };
   }
 
@@ -1285,7 +1288,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-guest-foreground",
       dotClass: "bg-guest",
       pulse: false,
-      needsYou: true,
+      needsYou: 0,
     };
   }
 
@@ -1301,7 +1304,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-sidebar-muted-foreground",
       dotClass: "bg-sidebar-muted-foreground",
       pulse: false,
-      needsYou: false,
+      needsYou: null,
     };
   }
 
@@ -1315,7 +1318,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-sky-600 dark:text-sky-300/80",
       dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
-      needsYou: false,
+      needsYou: null,
     };
   }
 
@@ -1329,7 +1332,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-sky-600 dark:text-sky-300/80",
       dotClass: "bg-sky-500 dark:bg-sky-300/80",
       pulse: true,
-      needsYou: false,
+      needsYou: null,
     };
   }
 
@@ -1338,7 +1341,7 @@ export function resolveThreadStatusPill(input: {
     colorClass: "text-sidebar-muted-foreground",
     dotClass: "bg-sidebar-muted-foreground",
     pulse: false,
-    needsYou: false,
+    needsYou: null,
   };
   if (thread.runtime?.status === "running" && thread.blockedOnThreadWait === true) return waiting;
 
@@ -1349,7 +1352,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-red-600 dark:text-red-300/90",
       dotClass: "bg-red-500 dark:bg-red-300/90",
       pulse: false,
-      needsYou: true,
+      needsYou: 1,
     };
   }
 
@@ -1366,7 +1369,7 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-violet-600 dark:text-violet-300/90",
       dotClass: "bg-violet-500 dark:bg-violet-300/90",
       pulse: false,
-      needsYou: true,
+      needsYou: 1,
     };
   }
 
@@ -1376,16 +1379,16 @@ export function resolveThreadStatusPill(input: {
       colorClass: "text-emerald-600 dark:text-emerald-300/90",
       dotClass: "bg-emerald-500 dark:bg-emerald-300/90",
       pulse: false,
-      needsYou: true,
+      needsYou: 2,
     };
   }
 
   return null;
 }
 
-/** Whether the thread is waiting on the user, read from its status pill. */
-export function threadNeedsYou(thread: ThreadStatusInput): boolean {
-  return resolveThreadStatusPill({ thread })?.needsYou === true;
+/** How urgently the thread waits on the user (0 most), or null when it does not; read from its pill. */
+export function threadNeedsYou(thread: ThreadStatusInput): 0 | 1 | 2 | null {
+  return resolveThreadStatusPill({ thread })?.needsYou ?? null;
 }
 
 export function getFallbackThreadIdAfterDelete<

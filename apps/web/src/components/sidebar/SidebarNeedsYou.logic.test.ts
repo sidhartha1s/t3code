@@ -46,7 +46,7 @@ const waitingOn = {
 
 describe("threadNeedsYou", () => {
   it.each(Object.entries(waitingOn))("is true for %s", (_name, overrides) => {
-    expect(threadNeedsYou(thread("waiting", overrides))).toBe(true);
+    expect(threadNeedsYou(thread("waiting", overrides))).not.toBeNull();
   });
 
   it.each([
@@ -68,7 +68,7 @@ describe("threadNeedsYou", () => {
       },
     ],
   ] satisfies [string, ThreadFixtureOverrides][])("is false for %s", (_name, overrides) => {
-    expect(threadNeedsYou(thread("quiet", overrides))).toBe(false);
+    expect(threadNeedsYou(thread("quiet", overrides))).toBeNull();
   });
 });
 
@@ -82,7 +82,7 @@ describe("selectNeedsYouThreads", () => {
       lastVisitedAt: (candidate) => candidate.lastVisitedAt ?? undefined,
     }).map((candidate) => candidate.id);
 
-  it("lists waiting threads from every project, oldest wait first", () => {
+  it("lists waiting threads from every project: decisions, then reviews, then results, oldest first", () => {
     expect(
       select([
         thread("idle"),
@@ -102,7 +102,7 @@ describe("selectNeedsYouThreads", () => {
           },
         }),
       ]),
-    ).toEqual(["failed-earlier", "input", "unread-other-project", "pinned-approval"]);
+    ).toEqual(["input", "pinned-approval", "failed-earlier", "unread-other-project"]);
   });
 
   it("leaves out settled, snoozed, archived and delegated threads", () => {
