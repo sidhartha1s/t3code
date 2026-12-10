@@ -69,6 +69,7 @@ import { guardDomAgainstPageTranslation } from "./lib/pageTranslationGuard";
 import { installCommandPaletteCommands } from "./shortcuts/commandPaletteCommands";
 import { registerOpenFavoriteEditorCommand } from "./components/chat/OpenInPickerShortcut";
 import { environmentThreadShells, threadEnvironment } from "./state/threads";
+import { recordLastOpenThread, reopenLastThread } from "./lastOpenThread";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
@@ -239,6 +240,13 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
   router.subscribe("onResolved", resync);
 }
 
+/** Saves the thread on screen so the next desktop launch can start on it. */
+function startLastOpenThreadTracking(router: AppRouter): void {
+  router.subscribe("onResolved", () => {
+    recordLastOpenThread(resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}));
+  });
+}
+
 /** Chat overlays belong to the thread they were opened in, so leaving its route drops them. */
 function startThreadOverlayRetention(router: AppRouter): void {
   router.subscribe("onResolved", () => {
@@ -266,7 +274,10 @@ export function startAppServices(): AppRouter {
   startProviderAuthDelivery();
 
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
-  const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
+  const history = isElectron ? createHashHistory() : createBrowserHistory();
+  // Desktop only: on the web, `t3` in a folder opens that folder's thread from the start page.
+  if (isElectron) reopenLastThread(history);
+  const router = getRouter(history);
 
   if (isElectron) {
     syncDocumentElectronPlatformClasses(navigator.platform);
@@ -297,6 +308,7 @@ export function startAppServices(): AppRouter {
   installCommandPaletteCommands(router);
   registerOpenFavoriteEditorCommand();
   startThreadOverlayRetention(router);
+  startLastOpenThreadTracking(router);
   // Drafts promote as their server threads arrive, wherever the user is.
   subscribeDraftThreadPromotion({
     registry: appAtomRegistry,
