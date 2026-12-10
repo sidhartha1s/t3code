@@ -15,6 +15,7 @@ import { AppRoot } from "~/AppRoot";
 import "~/components/ChatView";
 import { DraftId, readComposerDraftPrompt, useComposerDraftStore } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { recordLastOpenThread, reopenLastThread } from "~/lastOpenThread";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
@@ -817,4 +818,26 @@ it("a delegated thread names its source by the environment's current name in bot
   await expect
     .element(page.getByText(/^From /), { timeout: 5_000 })
     .toHaveTextContent("From Render scenarios");
+});
+
+it("a desktop launch on the start page reopens the thread that was last on screen", async () => {
+  const thread = threadWithHistory("reopen-last", 1);
+  using _environment = installFakeEnvironment([thread]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  recordLastOpenThread({ kind: "server", threadRef: scopeThreadRef(ENVIRONMENT_ID, thread.id) });
+
+  // Same order as the app: rewrite the first entry, load the route, then mount React.
+  const history = createMemoryHistory({ initialEntries: ["/"] });
+  reopenLastThread(history);
+  const router = getRouter(history);
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
+  expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${thread.id}`);
 });
