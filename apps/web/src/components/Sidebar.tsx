@@ -3211,6 +3211,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           }
           case "open-beside":
+            if (isMobile) setOpenMobile(false);
             if (canOpenThreadInPanel(threadRef, routeThreadRef))
               useRightPanelStore.getState().openThread(routeThreadRef, thread.id);
             return;
