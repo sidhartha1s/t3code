@@ -27,6 +27,21 @@ const baseState: ThreadActionMenuState = {
 };
 
 describe("buildThreadActionMenuItems", () => {
+  it("offers Open beside only when another thread on the same machine is open", () => {
+    const ids = (state: ThreadActionMenuState) =>
+      buildThreadActionMenuItems(state).map((item) => item.id);
+    expect(ids(baseState)).not.toContain("open-beside");
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      canOpenBeside: true,
+    });
+    const openBeside = items.find((item) => item.id === "open-beside");
+    expect(openBeside?.label).toBe("Open beside current thread");
+    // Opening a panel is local navigation, so read-only clients keep it enabled.
+    expect(openBeside?.disabled).toBeFalsy();
+  });
+
   it.each([false, true])(
     "disables both lifecycle directions without permission (reversed: %s)",
     (reversed) => {
