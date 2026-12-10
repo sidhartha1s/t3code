@@ -58,7 +58,7 @@ export const PROVIDER_PRESENTATION = {
 /** An account's name without its e-mail, which callers show redacted. */
 export function limitAccountName(account: LimitAccount): string {
   return (
-    account.displayName ?? providerClients.get(account.driver)?.label ?? String(account.driver)
+    account.displayName || providerClients.get(account.driver)?.label || String(account.driver)
   );
 }
 
