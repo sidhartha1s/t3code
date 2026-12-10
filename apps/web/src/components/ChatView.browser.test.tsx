@@ -820,7 +820,7 @@ it("a delegated thread names its source by the environment's current name in bot
     .toHaveTextContent("From Render scenarios");
 });
 
-it("a desktop launch on the start page reopens the thread that was last on screen", async () => {
+it("the start page reopens the thread that was last on screen", async () => {
   const thread = threadWithHistory("reopen-last", 1);
   using _environment = installFakeEnvironment([thread]);
   __setClientSettingsForTests({
@@ -828,6 +828,8 @@ it("a desktop launch on the start page reopens the thread that was last on scree
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   recordLastOpenThread({ kind: "server", threadRef: scopeThreadRef(ENVIRONMENT_ID, thread.id) });
+  // The saved thread must not leak into the next test's start page.
+  using _savedThread = { [Symbol.dispose]: () => window.localStorage.clear() };
 
   const router = getRouter(createMemoryHistory({ initialEntries: ["/"] }));
   await router.load();

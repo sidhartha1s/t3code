@@ -46,6 +46,11 @@ export function closeStartupRestore(): void {
   startupRestoreOpen = false;
 }
 
+/** Starts a launch over, for tests that share this module. */
+export function __resetStartupRestoreForTests(): void {
+  startupRestoreOpen = true;
+}
+
 /** The thread the start page reopens, until this launch has put a thread or draft on screen. */
 export function readStartupThread(storage?: StateStorage): ScopedThreadRef | null {
   return startupRestoreOpen ? readLastOpenThread(storage) : null;

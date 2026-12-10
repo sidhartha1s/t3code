@@ -241,14 +241,13 @@ function startBrowserChromeThemeSync(router: AppRouter): void {
 }
 
 /** The app reopens on the thread that was on screen when it closed; the start page reads it. */
-function startLastOpenThreadTracking(router: AppRouter): void {
+export function startLastOpenThreadTracking(router: AppRouter): void {
   // On the web the start page belongs to `t3` run in a folder, which opens that folder's thread.
   if (!isElectron) closeStartupRestore();
   router.subscribe("onResolved", () => {
-    const target = resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {});
-    // A thread or draft on screen ends the launch; the start page must not jump back later.
-    if (target !== null) closeStartupRestore();
-    recordLastOpenThread(target);
+    // Any page other than the start page is the user's own choice; the start page must not undo it.
+    if (router.state.location.pathname !== "/") closeStartupRestore();
+    recordLastOpenThread(resolveThreadRouteTarget(router.state.matches.at(-1)?.params ?? {}));
   });
 }
 

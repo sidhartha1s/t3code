@@ -17,6 +17,7 @@ import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import {
   readProject,
   useAllEnvironmentShellsBootstrapped,
+  useEnvironmentShellBootstrapped,
   useProjects,
   useVisibleThreadShells,
 } from "../state/entities";
@@ -48,6 +49,10 @@ function IndexDraftLanding() {
   const [startState, setStartState] = useState({ failed: false, retryRequest: 0 });
   // Read once per mount: the thread this launch reopens, if it has not landed anywhere yet.
   const [reopenRef] = useState(() => readStartupThread());
+  // Only the saved thread's own environment can list it; a slow remote server must not hold the page.
+  const reopenEnvironmentBootstrapped = useEnvironmentShellBootstrapped(
+    reopenRef?.environmentId ?? null,
+  );
   const reopenListed =
     reopenRef !== null &&
     threads.some(
@@ -78,7 +83,7 @@ function IndexDraftLanding() {
         return;
       }
       // The thread list is still arriving; the thread may yet be listed.
-      if (!bootstrapped) return;
+      if (!reopenEnvironmentBootstrapped) return;
     }
     // Starting a draft after the user has left would replace the page they picked.
     if (mostRecentProject === null || startedAttemptRef.current === attempt || !isStillOnIndex()) {
@@ -98,7 +103,15 @@ function IndexDraftLanding() {
       .catch(() => {
         setStartState((state) => ({ ...state, failed: true }));
       });
-  }, [attempt, bootstrapped, handleNewThread, mostRecentProject, reopenListed, reopenRef, router]);
+  }, [
+    attempt,
+    handleNewThread,
+    mostRecentProject,
+    reopenEnvironmentBootstrapped,
+    reopenListed,
+    reopenRef,
+    router,
+  ]);
 
   if (mostRecentProject !== null) {
     return startState.failed ? (
