@@ -743,6 +743,8 @@ type SidebarThreadRowProps = {
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
   preview?: boolean | undefined;
+  /** Card rows: one more line under the card's lines, adding 1rem to its height. */
+  footer?: ReactNode | undefined;
 };
 
 // Mounted only while renaming, so each rename starts uncommitted.
@@ -2058,7 +2060,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         sortable?.isDragging && "relative z-20",
         props.dragInGroup && "ps-5",
       )}
-      style={{ ...sortableRootProps.style, containIntrinsicSize: `auto ${cardHeight}` }}
+      style={{
+        ...sortableRootProps.style,
+        containIntrinsicSize: `auto ${props.footer ? `calc(${cardHeight} + 1rem)` : cardHeight}`,
+      }}
     >
       <ThreadHoverCardTrigger
         card={detailsTooltip}
@@ -2231,6 +2236,11 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
           )}
           {metaLine}
         </div>
+        {props.footer ? (
+          <div className="relative z-10 -mt-1 flex h-5 min-w-0 items-start gap-1.5 px-(--sidebar-row-content-inset)">
+            {props.footer}
+          </div>
+        ) : null}
       </ThreadHoverCardTrigger>
     </li>
   );
