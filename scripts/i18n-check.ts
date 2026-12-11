@@ -5,9 +5,18 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 
-const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
+const ALL_APPS = ["apps/web", "apps/mobile", "apps/desktop"];
 const root = NodePath.resolve(import.meta.dirname, "..");
 let failed = false;
+
+// check:changed names the apps its changes can reach; with no arguments, as in CI, all are checked.
+const requested = process.argv.slice(2);
+const unknown = requested.filter((app) => !ALL_APPS.includes(app));
+if (unknown.length > 0) {
+  console.error(`i18n:check: unknown app ${unknown.join(", ")}; expected ${ALL_APPS.join(", ")}`);
+  process.exit(1);
+}
+const APPS = requested.length > 0 ? requested : ALL_APPS;
 
 for (const app of APPS) {
   // The gt CLI runs through Node because the `.bin/gt` shim is a shell script Windows cannot spawn.
