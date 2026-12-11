@@ -9,6 +9,7 @@ import {
   type PersistedUiState,
   persistState,
   reorderProjects,
+  setThreadResultsView,
   type UiState,
 } from "./uiStateStore";
 
@@ -18,6 +19,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     threadLastVisitedAtById: {},
+    threadResultsViewByKey: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
     ...overrides,
@@ -47,6 +49,16 @@ describe("uiStateStore pure functions", () => {
 
     expect(next.threadLastVisitedAtById[threadId]).toBe("2026-02-25T12:29:59.999Z");
     expect(markThreadUnread(next, threadId, null)).toBe(next);
+  });
+
+  it("keeps the results view per chat and drops a chat that returns to everything", () => {
+    const results = setThreadResultsView(makeUiState(), "env:thread-1", true);
+    expect(results.threadResultsViewByKey).toEqual({ "env:thread-1": true });
+    expect(setThreadResultsView(results, "env:thread-1", true)).toBe(results);
+    const both = setThreadResultsView(results, "env:thread-2", true);
+    expect(setThreadResultsView(both, "env:thread-1", false).threadResultsViewByKey).toEqual({
+      "env:thread-2": true,
+    });
   });
 
   it("moves grouped project members together", () => {
@@ -88,6 +100,7 @@ describe("parsePersistedState", () => {
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       pullRequestMergeMethod: "merge",
+      threadResultsViewByKey: {},
     });
   });
 });
@@ -135,6 +148,7 @@ describe("uiStateStore persistence", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
+      threadResultsViewByKey: { "environment:thread-1": true },
     });
 
     persistState(state);
@@ -154,6 +168,7 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
       pullRequestMergeMethod: "merge",
+      threadResultsViewByKey: { "environment:thread-1": true },
     });
     expect(parsePersistedState(persisted)).toEqual({
       ...state,

@@ -76,6 +76,7 @@ import {
   FolderPlusIcon,
   MessageSquareDashedIcon,
   LinkIcon,
+  ListFilterIcon,
   MessageSquareIcon,
   PaletteIcon,
   RotateCcwIcon,
@@ -90,6 +91,7 @@ import {
   WorkflowIcon,
 } from "lucide-react";
 import { openThreadFind } from "./chat/threadFindStore";
+import { useUiStateStore } from "../uiStateStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
@@ -880,6 +882,9 @@ function OpenCommandPaletteDialog(props: {
   const activeThreadKey = activeThread
     ? scopedThreadKey(scopeThreadRef(activeThread.environmentId, activeThread.id))
     : null;
+  const activeThreadShowsResults = useUiStateStore(
+    (state) => activeThreadKey !== null && state.threadResultsViewByKey[activeThreadKey] === true,
+  );
   const previewPanelThreadRef = activeThread
     ? scopeThreadRef(activeThread.environmentId, activeThread.id)
     : activeDraftThread
@@ -1603,6 +1608,22 @@ function OpenCommandPaletteDialog(props: {
       shortcutCommand: "chat.find",
       run: async () => {
         openThreadFind(activeThreadKey);
+      },
+    });
+  }
+
+  if (activeThreadKey !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "toggle-results-view",
+      title: activeThreadShowsResults
+        ? gt`Show everything in this thread`
+        : gt`Show only results in this thread`,
+      searchTerms: ["results", "everything", "summary", "hide tool calls", "verbose"],
+      icon: <ListFilterIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "chat.toggleResults",
+      run: async () => {
+        useUiStateStore.getState().toggleThreadResultsView(activeThreadKey);
       },
     });
   }
