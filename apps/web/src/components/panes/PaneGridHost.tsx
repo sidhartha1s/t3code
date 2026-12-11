@@ -5,23 +5,22 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
+import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { useRightPanelSheetLayout } from "../../hooks/useRightPanelSheetLayout";
-import { isSplit, MAIN_CELL, type PaneCellAt } from "../../paneLayout.logic";
+import { isSplit, MAIN_CELL } from "../../paneLayout.logic";
 import { openThreadInPane, usePaneLayoutStore } from "../../paneLayoutStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { GridThreadPane } from "./GridThreadPane";
+import { PANE_ROW_PROPS, paneCellProps } from "./paneDrop";
+import { PaneDropPreview } from "./PaneDropPreview";
 import { PaneEmptyCell } from "./PaneEmptyCell";
-import { paneGrid } from "./paneGrid.logic";
+import { PANE_GRID_CLASS, paneGrid } from "./paneGrid.logic";
+import { usePaneDrops } from "./usePaneDrops";
 import { useWindowControlsInset } from "./useWindowControlsInset";
 
 /** Draws no box, so the element's children are laid out as its parent's. */
 const UNBOXED = { display: "contents" } as const;
-
-/** Marks a cell's element with its place, for the code that measures cells. */
-function paneCellProps(at: PaneCellAt) {
-  return { "data-pane-cell": `${at.column}:${at.row}` } as const;
-}
 
 /**
  * Lays the main area out as the layout's columns; the row scrolls sideways when they stop fitting.
@@ -35,6 +34,8 @@ export function PaneGridHost(props: {
   background?: boolean;
 }) {
   const navigate = useNavigate();
+  const showAsMain = (threadRef: ScopedThreadRef) =>
+    void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
   const hostRef = useRef<HTMLDivElement | null>(null);
   const layout = usePaneLayoutStore((state) => state.layout);
   const clearPane = usePaneLayoutStore((state) => state.clearPane);
@@ -54,15 +55,20 @@ export function PaneGridHost(props: {
   const split = isSplit(layout);
   const grid = paneGrid(layout, mainPanelOpen);
   useWindowControlsInset(hostRef, split, layout, mainPanelOpen);
+  usePaneDrops(hostRef, layout, showAsMain);
+  // Under this width the panes are hidden and only the main chat shows, so nothing drops on them.
+  const panesShown = useMediaQuery("md");
+  const cellProps = panesShown ? paneCellProps : () => ({});
   const main = grid.cells.find((entry) => entry.cell === MAIN_CELL);
 
   return (
     <div
       ref={hostRef}
+      {...PANE_ROW_PROPS}
       data-testid={split ? "pane-grid" : undefined}
       className={
         split
-          ? "grid h-svh min-w-0 flex-1 gap-px overflow-x-auto overflow-y-hidden bg-border max-md:block md:h-dvh"
+          ? cn(PANE_GRID_CLASS, "relative h-svh min-w-0 flex-1 bg-border max-md:block md:h-dvh")
           : undefined
       }
       style={
@@ -78,7 +84,7 @@ export function PaneGridHost(props: {
           in a split both follow the cell. */}
       <div
         data-testid={split ? "pane-grid-main" : undefined}
-        {...(main ? paneCellProps(main.at) : {})}
+        {...(main ? cellProps(main.at) : {})}
         className={cn(split && "flex min-h-0 min-w-0 [contain:layout] *:h-full! max-md:h-full")}
         style={split && main ? { gridColumn: main.gridColumn, gridRow: main.gridRow } : UNBOXED}
       >
@@ -89,7 +95,7 @@ export function PaneGridHost(props: {
           <section
             key={cell === null ? `empty:${at.column}:${at.row}` : scopedThreadKey(cell)}
             data-testid="pane-grid-cell"
-            {...paneCellProps(at)}
+            {...cellProps(at)}
             className="flex min-h-0 min-w-0 flex-col bg-background max-md:hidden"
             style={{ gridColumn, gridRow }}
             inert={props.background}
@@ -105,17 +111,13 @@ export function PaneGridHost(props: {
                 mainRef={props.mainRef}
                 topRow={at.row === 0}
                 onClose={() => clearPane(at)}
-                onMakeMain={() =>
-                  void navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(cell),
-                  })
-                }
+                onMakeMain={() => showAsMain(cell)}
               />
             )}
           </section>
         ),
       )}
+      <PaneDropPreview mainPanelOpen={mainPanelOpen} />
       {split ? (
         // As wide as the room the desktop window keeps for its own buttons.
         <span

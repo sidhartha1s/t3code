@@ -98,16 +98,25 @@ export function paneOf(layout: PaneLayout, threadRef: ScopedThreadRef): PaneCell
   return cellsInReadingOrder(layout).find((entry) => isThread(entry.cell, key))?.at ?? null;
 }
 
+/** Where a thread shows: the main cell for the route's thread, its pane, or null for neither. */
+export function cellOf(
+  layout: PaneLayout,
+  threadRef: ScopedThreadRef,
+  mainRef: ScopedThreadRef | null,
+): PaneCellAt | null {
+  if (mainRef === null || scopedThreadKey(mainRef) !== scopedThreadKey(threadRef)) {
+    return paneOf(layout, threadRef);
+  }
+  return cellsInReadingOrder(layout).find((entry) => entry.cell === MAIN_CELL)?.at ?? null;
+}
+
 /** Whether a thread already has a cell: the route's thread has the main one, the rest are panes. */
 export function isOnScreen(
   layout: PaneLayout,
   threadRef: ScopedThreadRef,
   mainRef: ScopedThreadRef | null,
 ): boolean {
-  return (
-    (mainRef !== null && scopedThreadKey(mainRef) === scopedThreadKey(threadRef)) ||
-    paneOf(layout, threadRef) !== null
-  );
+  return cellOf(layout, threadRef, mainRef) !== null;
 }
 
 function replaceCell(layout: PaneLayout, at: PaneCellAt, next: PaneCell): PaneLayout {

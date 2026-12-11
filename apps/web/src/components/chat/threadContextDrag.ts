@@ -2,9 +2,10 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { type RefObject, useEffect, useEffectEvent, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
+import { dropOnPane, findPaneDrop, type PaneDropHover } from "../panes/paneDrop";
+import { isSamePaneDropTarget } from "../panes/paneDrop.logic";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import type { ThreadContextDropRef } from "./threadContextDrop.logic";
-import { dropThreadSplit, threadSplitDropKey } from "./threadSplitDrop";
 
 export const THREAD_CONTEXT_DROP_EVENT = "t3-thread-context-drop";
 
@@ -36,6 +37,7 @@ export function useThreadContextDrop(
 }
 
 const DROP_TARGET_ATTRIBUTE = "data-thread-context-drop";
+const DROP_TARGET_SELECTOR = `[${DROP_TARGET_ATTRIBUTE}]`;
 const DROP_OVER_ATTRIBUTE = "data-thread-context-over";
 
 export interface ThreadContextDragGhost {
@@ -43,8 +45,8 @@ export interface ThreadContextDragGhost {
   readonly y: number;
   readonly title: string;
   readonly count: number;
-  /** The main chat whose drop zone shows: releasing here opens the thread beside it. */
-  readonly splitThreadKey: string | null;
+  /** The pane the pointer is over and what releasing there does; the same object until that changes. */
+  readonly paneDrop: PaneDropHover | null;
 }
 
 let ghost: ThreadContextDragGhost | null = null;
@@ -69,12 +71,12 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
   );
 }
 
-/** Whether a dragged thread would open beside `threadKey`'s chat; changes only at its edges. */
-export function useThreadSplitDropActive(threadKey: string): boolean {
+/** What releasing the dragged thread would do to the panes; changes only between zones. */
+export function usePaneDropHover(): PaneDropHover | null {
   return useSyncExternalStore(
     subscribe,
-    () => ghost?.splitThreadKey === threadKey,
-    () => false,
+    () => ghost?.paneDrop ?? null,
+    () => null,
   );
 }
 
@@ -82,9 +84,7 @@ let overTarget: HTMLElement | null = null;
 
 function findDropTarget(point: { x: number; y: number }): HTMLElement | null {
   return (
-    document
-      .elementFromPoint(point.x, point.y)
-      ?.closest<HTMLElement>(`[${DROP_TARGET_ATTRIBUTE}]`) ?? null
+    document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>(DROP_TARGET_SELECTOR) ?? null
   );
 }
 
@@ -98,13 +98,18 @@ export function moveThreadContextDrag(
     target?.setAttribute(DROP_OVER_ATTRIBUTE, "true");
     overTarget = target;
   }
+  // The composer takes the drop as context; the rest of a pane opens the thread in a pane.
+  const paneDrop = target === null ? findPaneDrop(point, drag.threads, DROP_TARGET_SELECTOR) : null;
+  const shown = ghost?.paneDrop ?? null;
   setGhost({
     x: point.x,
     y: point.y,
     title: drag.title,
     count: drag.threads.length,
-    // The composer takes the drop as context; the rest of the chat opens the thread beside.
-    splitThreadKey: target === null ? threadSplitDropKey(point, drag.threads) : null,
+    paneDrop:
+      paneDrop !== null && shown !== null && isSamePaneDropTarget(paneDrop.target, shown.target)
+        ? shown
+        : paneDrop,
   });
 }
 
@@ -119,7 +124,7 @@ export function dropThreadContext(
   threads: ReadonlyArray<ThreadContextDropRef>,
 ): boolean {
   const target = findDropTarget(point);
-  if (!target) return dropThreadSplit(point, threads);
+  if (!target) return dropOnPane(point, threads, DROP_TARGET_SELECTOR);
   if (threads.length === 0) return false;
   target.dispatchEvent(new CustomEvent(THREAD_CONTEXT_DROP_EVENT, { detail: threads }));
   return true;
@@ -131,7 +136,7 @@ export function threadContextDropTargetProps() {
 
 /**
  * Starts a document-owned drag of one thread row that is not in the sidebar's sortable list. It
- * drops on the composer as context or beside the chat, as sidebar rows do.
+ * drops on the composer as context or on a pane, as sidebar rows do.
  */
 export function startThreadContextDrag(
   event: PointerEvent,

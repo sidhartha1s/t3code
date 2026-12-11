@@ -55,6 +55,19 @@ export function resolvePaneDropZone(input: {
   return down > 1 - EDGE_SHARE ? "below" : "center";
 }
 
+/**
+ * The point moved into the box by the shortest way, and how far that was. The line between two
+ * panes and the row's scrollbar belong to no pane, so a point there counts for the nearest one.
+ */
+export function clampIntoBox(
+  point: { readonly x: number; readonly y: number },
+  box: Box,
+): { readonly x: number; readonly y: number; readonly distance: number } {
+  const x = Math.min(Math.max(point.x, box.left), box.right);
+  const y = Math.min(Math.max(point.y, box.top), box.bottom);
+  return { x, y, distance: Math.hypot(point.x - x, point.y - y) };
+}
+
 /** What releasing a dragged chat would do. */
 export type PaneDropTarget =
   /** Opens it in a new column, which becomes the column at `index`. */

@@ -16,11 +16,7 @@ import type { useNavigate } from "@tanstack/react-router";
 import { getClientSettings } from "../hooks/useSettings";
 import { linkedThreadRouteParams } from "../linkedThreadSurface";
 import { isElementOfAnyWindow } from "./ownerWindow";
-import {
-  rightPanelHostRef,
-  selectActiveRightPanelSurface,
-  useRightPanelStore,
-} from "../rightPanelStore";
+import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 
 /** Whether an event started in the side chat pane (`data-side-chat-pane`), which the main chat ignores. */
 export function isInSideChatPane(target: EventTarget | null): boolean {
@@ -71,15 +67,6 @@ export function canOpenThreadInPanel(
 export function openThreadBeside(threadRef: ScopedThreadRef, panelRef: ScopedThreadRef | null) {
   if (canOpenThreadInPanel(threadRef, panelRef))
     useRightPanelStore.getState().openThread(panelRef, threadRef.threadId);
-}
-
-/** Whether `threadRef` is the tab showing in `panelRef`'s open panel. */
-export function isThreadOpenBeside(threadRef: ScopedThreadRef, panelRef: ScopedThreadRef): boolean {
-  const surface = selectActiveRightPanelSurface(
-    useRightPanelStore.getState().byThreadKey,
-    rightPanelHostRef(panelRef),
-  );
-  return surface?.kind === "thread" && surface.threadId === threadRef.threadId;
 }
 
 /**

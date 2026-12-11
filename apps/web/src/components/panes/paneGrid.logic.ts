@@ -1,5 +1,8 @@
 import { MAIN_CELL, type PaneCell, type PaneCellAt, type PaneLayout } from "../../paneLayout.logic";
 
+/** How the row of columns lays its cells out; the drop preview lays its copy out the same way. */
+export const PANE_GRID_CLASS = "grid gap-px overflow-x-auto overflow-y-hidden";
+
 /** The narrowest a column gets; past that the row scrolls sideways instead of squeezing chats. */
 export const PANE_MIN_WIDTH_PX = 380;
 
