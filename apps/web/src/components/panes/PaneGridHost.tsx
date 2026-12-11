@@ -10,9 +10,13 @@ import { buildThreadRouteParams } from "../../threadRoutes";
 import { GridThreadPane } from "./GridThreadPane";
 import { PaneEmptyCell } from "./PaneEmptyCell";
 
+/** Draws no box, so the element's children are laid out as its parent's. */
+const UNBOXED = { display: "contents" } as const;
+
 /**
  * Splits the main area into the layout's cells. `children` is the route's thread view and takes
- * the first cell; with a single cell it is returned as it is, so nothing wraps it.
+ * the first cell. Single keeps the same two wrappers as `contents`, so they draw no box and the
+ * thread view is laid out as if nothing wrapped it, yet is not remounted when the shape changes.
  */
 export function PaneGridHost(props: {
   children: ReactNode;
@@ -29,26 +33,33 @@ export function PaneGridHost(props: {
     showMain(props.mainRef);
   }, [props.mainRef, showMain]);
 
-  if (layout.panes.length === 0) return props.children;
+  const split = layout.panes.length > 0;
   return (
     <div
-      data-testid="pane-grid"
-      className="grid h-svh min-w-0 flex-1 gap-px bg-border max-md:block md:h-dvh"
-      style={{
-        gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`,
-      }}
+      data-testid={split ? "pane-grid" : undefined}
+      className={
+        split ? "grid h-svh min-w-0 flex-1 gap-px bg-border max-md:block md:h-dvh" : undefined
+      }
+      style={
+        split
+          ? {
+              gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
+              gridTemplateRows: `repeat(${layout.rows}, minmax(0, 1fr))`,
+            }
+          : UNBOXED
+      }
     >
       {/* The thread view is as tall as the window and pins its controls to the window's corner;
-          here both follow the cell. */}
+          in a split both follow the cell. */}
       <div
-        data-testid="pane-grid-main"
+        data-testid={split ? "pane-grid-main" : undefined}
         className={cn(
-          "flex min-h-0 min-w-0 [contain:layout] *:h-full! max-md:h-full",
+          split && "flex min-h-0 min-w-0 [contain:layout] *:h-full! max-md:h-full",
           // Beside another column the cell is clear of the desktop window's own buttons.
           layout.cols > 1 &&
             "md:[--workspace-controls-right:0.75rem] md:[--workspace-native-controls-inset:0px]",
         )}
+        style={split ? undefined : UNBOXED}
       >
         {props.children}
       </div>
