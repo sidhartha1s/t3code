@@ -37,7 +37,8 @@ describe("resolveThreadSplitDrop", () => {
     expect(drop({ alreadyBeside: true })).toBeNull();
   });
 
-  it("does nothing for a group or a multi-selection, since there is one beside slot", () => {
+  it("does nothing unless exactly one thread is dragged, since there is one beside slot", () => {
+    // A group heading carries its listed threads: with one thread under it, it opens that thread.
     expect(drop({ draggedCount: 0 })).toBeNull();
     expect(drop({ draggedCount: 2 })).toBeNull();
   });
