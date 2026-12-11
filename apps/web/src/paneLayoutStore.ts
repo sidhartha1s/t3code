@@ -9,6 +9,7 @@ import {
   decodePaneLayout,
   setPane,
   SINGLE_PANE_LAYOUT,
+  swapWithMain,
   type PaneLayout,
   type PaneShape,
 } from "./paneLayout.logic";
@@ -18,6 +19,7 @@ interface PaneLayoutStore {
   readonly layout: PaneLayout;
   readonly setShape: (shape: Pick<PaneShape, "cols" | "rows">) => void;
   readonly clearPane: (index: number) => void;
+  readonly swapWithMain: (index: number, mainRef: ScopedThreadRef | null) => void;
 }
 
 export const usePaneLayoutStore = create<PaneLayoutStore>()(
@@ -26,6 +28,8 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
       layout: SINGLE_PANE_LAYOUT,
       setShape: (shape) => set((state) => ({ layout: applyShape(state.layout, shape) })),
       clearPane: (index) => set((state) => ({ layout: clearPane(state.layout, index) })),
+      swapWithMain: (index, mainRef) =>
+        set((state) => ({ layout: swapWithMain(state.layout, index, mainRef) })),
     }),
     {
       name: "t3code:pane-layout:v1",

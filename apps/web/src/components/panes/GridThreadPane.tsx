@@ -3,7 +3,7 @@ import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/enviro
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { XIcon } from "lucide-react";
+import { ArrowUpLeftIcon, XIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -29,6 +29,7 @@ import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
 import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { Button } from "../ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 /** Where a pane sits, for the parts of its title bar that share the desktop window's title bar. */
 export interface PaneCellPlace {
@@ -56,10 +57,10 @@ export function GridThreadPane(props: {
   readonly mainRef: ScopedThreadRef | null;
   readonly place: PaneCellPlace;
   readonly onClose: () => void;
-  /** Hands the thread to the main chat, where its right panel and terminal are. */
-  readonly onOpenInMain: () => void;
+  /** Trades places with the main chat, which has the right panel and the terminal. */
+  readonly onMakeMain: () => void;
 }) {
-  const { threadRef, mainRef, place, onClose, onOpenInMain } = props;
+  const { threadRef, mainRef, place, onClose, onMakeMain } = props;
   const gt = useGT();
   const shell = useQuietThreadShell(threadRef);
   const project = useProject(
@@ -112,8 +113,8 @@ export function GridThreadPane(props: {
   const [panelActionsAtOpen] = useState(panelActions);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the thread to the main chat when the pane opens something in the right panel
   useEffect(() => {
-    if (panelOpen && panelActions !== panelActionsAtOpen && !inMainCell) onOpenInMain();
-  }, [inMainCell, onOpenInMain, panelActions, panelActionsAtOpen, panelOpen]);
+    if (panelOpen && panelActions !== panelActionsAtOpen && !inMainCell) onMakeMain();
+  }, [inMainCell, onMakeMain, panelActions, panelActionsAtOpen, panelOpen]);
 
   if (gone) return null;
   const panel: SideChatParentPanel = {
@@ -122,7 +123,7 @@ export function GridThreadPane(props: {
       useDiffPanelStore.getState().selectToolCall(threadRef, target);
       useRightPanelStore.getState().open(threadRef, "diff");
     },
-    runShellCommand: onOpenInMain,
+    runShellCommand: onMakeMain,
   };
   return (
     // The attribute is how the main chat's shortcuts know a key was meant for this pane.
@@ -149,6 +150,22 @@ export function GridThreadPane(props: {
         <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
           {shell?.title}
         </h2>
+        {inMainCell ? null : (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant="ghost-muted"
+                size="icon-xs"
+                aria-label={gt`Make main`}
+                onClick={onMakeMain}
+              >
+                <ArrowUpLeftIcon />
+              </Button>
+            }
+            label={gt`Make main`}
+            side="bottom"
+          />
+        )}
         <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close pane`} onClick={onClose}>
           <XIcon />
         </Button>

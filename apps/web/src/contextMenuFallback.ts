@@ -17,6 +17,12 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "rect", attrs: { width: "18", height: "18", x: "3", y: "3", rx: "2" } },
     { tag: "path", attrs: { d: "M12 3v18" } },
   ],
+  "layout-grid": [
+    { tag: "rect", attrs: { width: "7", height: "7", x: "3", y: "3", rx: "1" } },
+    { tag: "rect", attrs: { width: "7", height: "7", x: "14", y: "3", rx: "1" } },
+    { tag: "rect", attrs: { width: "7", height: "7", x: "14", y: "14", rx: "1" } },
+    { tag: "rect", attrs: { width: "7", height: "7", x: "3", y: "14", rx: "1" } },
+  ],
   timer: [
     { tag: "line", attrs: { x1: "10", x2: "14", y1: "2", y2: "2" } },
     { tag: "line", attrs: { x1: "12", x2: "15", y1: "14", y2: "11" } },

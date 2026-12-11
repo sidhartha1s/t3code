@@ -42,6 +42,25 @@ describe("buildThreadActionMenuItems", () => {
     expect(openBeside?.disabled).toBeFalsy();
   });
 
+  it("offers Open in pane only when the caller says a pane is free, right after Open beside", () => {
+    const ids = (state: ThreadActionMenuState) =>
+      buildThreadActionMenuItems(state).map((item) => item.id);
+    expect(ids(baseState)).not.toContain("open-in-pane");
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      canOperate: false,
+      canOpenBeside: true,
+      canOpenInPane: true,
+    });
+    const openInPane = items.find((item) => item.id === "open-in-pane");
+    expect(openInPane?.label).toBe("Open in pane");
+    expect(items.indexOf(openInPane!)).toBe(
+      items.findIndex((item) => item.id === "open-beside") + 1,
+    );
+    // Filling a pane is local navigation, so read-only clients keep it enabled.
+    expect(openInPane?.disabled).toBeFalsy();
+  });
+
   it.each([false, true])(
     "disables both lifecycle directions without permission (reversed: %s)",
     (reversed) => {

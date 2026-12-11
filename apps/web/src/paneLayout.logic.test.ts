@@ -4,12 +4,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyShape,
+  canOpenInPane,
   clearPane,
   decodePaneLayout,
   isOnScreen,
   PANE_SHAPES,
   setPane,
   SINGLE_PANE_LAYOUT,
+  swapWithMain,
 } from "./paneLayout.logic";
 
 const environmentId = EnvironmentId.make("environment-local");
@@ -71,6 +73,29 @@ describe("isOnScreen", () => {
     expect(isOnScreen(columns, a, null)).toBe(true);
     expect(isOnScreen(columns, b, b)).toBe(true);
     expect(isOnScreen(columns, b, null)).toBe(false);
+  });
+});
+
+describe("canOpenInPane", () => {
+  const grid = { cols: 2, rows: 2, panes: [a, null, null] };
+
+  it("needs an empty pane", () => {
+    expect(canOpenInPane(grid, b, null)).toBe(true);
+    expect(canOpenInPane({ cols: 2, rows: 1, panes: [a] }, b, null)).toBe(false);
+    expect(canOpenInPane(SINGLE_PANE_LAYOUT, b, null)).toBe(false);
+  });
+
+  it("refuses a chat that is already on screen", () => {
+    expect(canOpenInPane(grid, a, null)).toBe(false);
+    expect(canOpenInPane(grid, b, b)).toBe(false);
+  });
+});
+
+describe("swapWithMain", () => {
+  it("gives the pane to the chat that was main, and empties it when there was none", () => {
+    const grid = { cols: 2, rows: 2, panes: [null, a, null] };
+    expect(swapWithMain(grid, 1, b).panes).toEqual([null, b, null]);
+    expect(swapWithMain(grid, 1, null).panes).toEqual([null, null, null]);
   });
 });
 

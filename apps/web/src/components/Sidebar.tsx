@@ -250,6 +250,8 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "./Sidebar.snooze";
+import { canOpenInPane } from "../paneLayout.logic";
+import { openThreadInPane, usePaneLayoutStore } from "../paneLayoutStore";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
 import {
@@ -3132,6 +3134,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
               isPoppedOut: wasPoppedOut,
               canOpenBeside: canOpenThreadInPanel(threadRef, routeThreadRef),
+              canOpenInPane: canOpenInPane(
+                usePaneLayoutStore.getState().layout,
+                threadRef,
+                routeThreadRef,
+              ),
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,
@@ -3217,6 +3224,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "open-beside":
             if (isMobile) setOpenMobile(false);
             openThreadBeside(threadRef, routeThreadRef);
+            return;
+          case "open-in-pane":
+            openThreadInPane(threadRef);
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);

@@ -142,9 +142,9 @@ export function PaneEmptyCell(props: {
       <div className="my-auto flex w-full max-w-sm flex-col gap-4">
         <p className="text-center text-sm text-muted-foreground">
           {lists.length > 0 ? (
-            <T>Pick a chat for this pane.</T>
+            <T>Right-click a chat in the sidebar and choose Open in pane, or pick one here.</T>
           ) : (
-            <T>No chat needs you or is moving right now.</T>
+            <T>Right-click a chat in the sidebar and choose Open in pane.</T>
           )}
         </p>
         {lists.map((list) => (

@@ -65,6 +65,8 @@ it("offers the chats that need the user in an empty pane, and a click opens one 
 
   // The sidebar's row, so the chat is told apart by project, status and time; no subagent chats.
   const cell = screen.getByTestId("pane-empty-cell");
+  // The cell says how to fill it before it offers anything.
+  await expect.element(cell.getByText(/choose Open in pane/)).toBeVisible();
   const row = cell.getByRole("button", { name: /^Fix the flaky login test, .*t3code$/ });
   await expect.element(row).toBeVisible();
   expect(cell.getByTestId("sidebar-row-card").elements()).toHaveLength(1);
@@ -81,4 +83,28 @@ it("offers the chats that need the user in an empty pane, and a click opens one 
 
   await pane.getByRole("button", { name: "Close pane" }).click();
   await expect.element(screen.getByTestId("pane-empty-cell")).toBeInTheDocument();
+});
+
+it("makes a pane's chat the main chat, which takes the pane it leaves", async () => {
+  using _layout = {
+    [Symbol.dispose]: () => usePaneLayoutStore.setState({ layout: SINGLE_PANE_LAYOUT }),
+  };
+  const waitingRef = scopeThreadRef(environmentId, waiting.id);
+  const mainRef = scopeThreadRef(environmentId, ThreadId.make("main"));
+  usePaneLayoutStore.setState({ layout: { cols: 2, rows: 1, panes: [waitingRef] } });
+  vi.mocked(useQuietThreadShell).mockImplementation((ref) =>
+    ref?.threadId === waiting.id ? waiting : null,
+  );
+  await using screen = await render(
+    <PaneGridHost mainRef={mainRef}>
+      <main />
+    </PaneGridHost>,
+  );
+  const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+
+  await screen.getByRole("button", { name: "Make main" }).click();
+  expect(usePaneLayoutStore.getState().layout.panes).toEqual([mainRef]);
+  expect(navigate).toHaveBeenCalledWith(
+    expect.objectContaining({ params: { environmentId, threadId: waiting.id } }),
+  );
 });
