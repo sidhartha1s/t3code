@@ -18,6 +18,7 @@ import { startThreadContextDrag } from "../chat/threadContextDrag";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SidebarGroup } from "../ui/sidebar";
 import { selectNeedsYouThreads } from "./SidebarNeedsYou.logic";
+import { SidebarNeedsYouAction } from "./SidebarNeedsYouAction";
 import { SidebarNeedsYouPreview } from "./SidebarNeedsYouPreview";
 import { SidebarThreadRow, type SidebarProviderEntry } from "./SidebarThreadRow";
 
@@ -184,7 +185,12 @@ const NeedsYouRow = memo(function NeedsYouRow(props: RowProps) {
       {...props}
       thread={thread}
       sortable={sortable}
-      footer={<SidebarNeedsYouPreview threadRef={threadRef} runError={runError} />}
+      footer={
+        <>
+          <SidebarNeedsYouPreview threadRef={threadRef} runError={runError} />
+          <SidebarNeedsYouAction threadRef={threadRef} onOpen={props.onThreadActivate} />
+        </>
+      }
     />
   );
 });
