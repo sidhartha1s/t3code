@@ -13393,6 +13393,13 @@
   "a3b079b8007da9b2": "Cette discussion est ouverte comme discussion principale",
   "abc414d363e3a200": "Cette discussion est ouverte à côté de la discussion principale",
   "197385c5e02b372f": "Un filtre d’étiquettes masque cette discussion",
+  "9d892d8b20bb7879": [
+    "En attente de ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0bf5a4bd5605d089": "Disposition",
   "7f5a37821edc1814": "Autorisé",
   "86a2917f997a6e61": "Autoriser",

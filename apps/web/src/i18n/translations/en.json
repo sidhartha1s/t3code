@@ -13106,6 +13106,13 @@
   "a3b079b8007da9b2": "This chat is open as the main chat",
   "abc414d363e3a200": "This chat is open beside the main chat",
   "197385c5e02b372f": "A tag filter hides this chat",
+  "9d892d8b20bb7879": [
+    "Waiting for ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0bf5a4bd5605d089": "Layout",
   "7f5a37821edc1814": "Allowed",
   "86a2917f997a6e61": "Allow",

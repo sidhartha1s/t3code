@@ -13257,6 +13257,13 @@
   "a3b079b8007da9b2": "Den här chatten är öppen som huvudchatt",
   "abc414d363e3a200": "Den här chatten är öppen bredvid huvudchatten",
   "197385c5e02b372f": "Ett taggfilter döljer den här chatten",
+  "9d892d8b20bb7879": [
+    "Väntar på ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0bf5a4bd5605d089": "Layout",
   "7f5a37821edc1814": "Tillåten",
   "86a2917f997a6e61": "Tillåt",

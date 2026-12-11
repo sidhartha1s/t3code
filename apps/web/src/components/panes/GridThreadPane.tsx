@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, Var } from "gt-react";
 import { ArrowUpLeftIcon, XIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -14,6 +14,7 @@ import { isElectron } from "../../env";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell } from "../../state/entities";
+import { useEnvironmentPresentation } from "../../state/presentation";
 import { useEnvironmentShellStatus } from "../../state/shell";
 import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
 import {
@@ -67,6 +68,8 @@ export function GridThreadPane(props: {
   const project = useProject(
     shell === null ? null : scopeProjectRef(shell.environmentId, shell.projectId),
   );
+  const machine =
+    useEnvironmentPresentation(threadRef.environmentId).presentation?.entry.target.label ?? null;
   const bootstrapComplete = isThreadRouteSnapshotAuthoritative(
     useEnvironmentShellStatus(threadRef.environmentId),
   );
@@ -195,7 +198,17 @@ export function GridThreadPane(props: {
         <PaneNotice>
           <T>Could not load this thread</T>
         </PaneNotice>
-      ) : body === "blank" ? null : body === "poppedOut" ? (
+      ) : body === "waiting" ? (
+        <PaneNotice>
+          {machine === null ? (
+            <T>Waiting for the machine to connect</T>
+          ) : (
+            <T>
+              Waiting for <Var>{machine}</Var>
+            </T>
+          )}
+        </PaneNotice>
+      ) : body === "poppedOut" ? (
         <PoppedOutThreadState threadRef={threadRef} />
       ) : (
         <BackgroundThreadContext value>

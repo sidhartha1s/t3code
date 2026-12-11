@@ -21,6 +21,10 @@ describe("resolvePaneBody", () => {
     expect(resolvePaneBody({ ...shown, hiddenByTagFilter: true })).toBe("hidden");
   });
 
+  it("waits for the chat's machine while the machine has not loaded the chat", () => {
+    expect(resolvePaneBody({ ...shown, renderState: "loading", listed: false })).toBe("waiting");
+  });
+
   it("gives the pane up only once the chat is deleted or archived", () => {
     expect(resolvePaneBody({ ...shown, renderState: "missing", listed: false })).toBe("gone");
     expect(resolvePaneBody({ ...shown, renderState: "missing", hiddenByTagFilter: true })).toBe(

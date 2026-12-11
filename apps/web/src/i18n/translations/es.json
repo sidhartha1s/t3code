@@ -13321,6 +13321,13 @@
   "a3b079b8007da9b2": "Este chat está abierto como chat principal",
   "abc414d363e3a200": "Este chat está abierto junto al chat principal",
   "197385c5e02b372f": "Un filtro de etiquetas oculta este chat",
+  "9d892d8b20bb7879": [
+    "Esperando a ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0bf5a4bd5605d089": "Diseño",
   "7f5a37821edc1814": "Permitido",
   "86a2917f997a6e61": "Permitir",
