@@ -22,7 +22,7 @@ function Window() {
   return (
     <div data-testid="window" className="flex">
       <LayoutMenu />
-      <PaneGridHost>
+      <PaneGridHost mainRef={null}>
         <main data-testid="route-thread" />
       </PaneGridHost>
     </div>

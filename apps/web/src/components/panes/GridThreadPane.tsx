@@ -1,0 +1,185 @@
+import { useAtomValue } from "@effect/atom-react";
+import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { T, useGT } from "gt-react";
+import { XIcon } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+
+import { cn } from "~/lib/utils";
+
+import { ComposerHandleContext } from "../../composerHandleContext";
+import { useDiffPanelStore } from "../../diffPanelStore";
+import { isElectron } from "../../env";
+import type { SideChatParentPanel } from "../../lib/sideChatPane";
+import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
+import { useProject, useQuietThreadShell } from "../../state/entities";
+import { useEnvironmentShellStatus } from "../../state/shell";
+import { environmentThreadShells, useEnvironmentThread } from "../../state/threads";
+import {
+  isThreadRouteSnapshotAuthoritative,
+  resolveThreadRouteRenderState,
+} from "../../threadRoutes";
+import { useThreadPopout } from "../../threadPopoutStore";
+import { BackgroundThreadContext } from "../chat/backgroundThread";
+import ChatView from "../ChatView";
+import { ProjectFavicon } from "../ProjectFavicon";
+import { PoppedOutThreadState } from "../ThreadPopoutHost";
+import { useOpenThreadFamily, useThreadLoadFailure } from "../ThreadRouteView";
+import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
+import { Button } from "../ui/button";
+import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty";
+
+/** Where a pane sits, for the parts of its title bar that share the desktop window's title bar. */
+export interface PaneCellPlace {
+  readonly topRow: boolean;
+  readonly topRightCorner: boolean;
+}
+
+function PaneNotice(props: { children: ReactNode }) {
+  return (
+    <Empty className="flex-1">
+      <EmptyHeader>
+        <EmptyTitle>{props.children}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+/**
+ * A chat in a cell after the first: its own timeline and composer under a slim title bar. The
+ * right panel, terminal drawer and full header stay with the main chat.
+ */
+export function GridThreadPane(props: {
+  readonly threadRef: ScopedThreadRef;
+  /** The thread the route shows, which already has the first cell. */
+  readonly mainRef: ScopedThreadRef | null;
+  readonly place: PaneCellPlace;
+  readonly onClose: () => void;
+  /** Hands the thread to the main chat, where its right panel and terminal are. */
+  readonly onOpenInMain: () => void;
+}) {
+  const { threadRef, mainRef, place, onClose, onOpenInMain } = props;
+  const gt = useGT();
+  const shell = useQuietThreadShell(threadRef);
+  const project = useProject(
+    shell === null ? null : scopeProjectRef(shell.environmentId, shell.projectId),
+  );
+  const bootstrapComplete = isThreadRouteSnapshotAuthoritative(
+    useEnvironmentShellStatus(threadRef.environmentId),
+  );
+  // The shell leaves out an older settled thread, so its own detail says whether it still exists.
+  const unlistedDetail = useEnvironmentThread(
+    shell === null ? threadRef.environmentId : null,
+    shell === null ? threadRef.threadId : null,
+  );
+  useOpenThreadFamily(threadRef, bootstrapComplete && shell === null);
+  const hidden = useAtomValue(environmentThreadShells.hiddenThreadKeysAtom).has(
+    threadKey(threadRef),
+  );
+  const renderState = resolveThreadRouteRenderState({
+    bootstrapComplete,
+    serverThreadExists: shell !== null,
+    serverThreadDeleted: shell?.deletedAt != null,
+    unlistedThreadDetail: unlistedDetail,
+    draftThreadExists: false,
+  });
+  // The thread route and pop-outs leave a thread for the same reasons.
+  const gone = hidden || renderState === "missing";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- empties the cell in the stored layout once its thread is deleted, archived or hidden by a tag filter
+  useEffect(() => {
+    if (gone) onClose();
+  }, [gone, onClose]);
+  const loadFailure = useThreadLoadFailure(
+    shell === null ? threadRef : null,
+    renderState,
+    unlistedDetail.error,
+  );
+  const poppedOut = useThreadPopout(threadRef) !== undefined;
+  const inMainCell = mainRef !== null && scopedThreadKey(mainRef) === scopedThreadKey(threadRef);
+  const besideMain = useRightPanelStore((state) => {
+    if (mainRef === null || mainRef.environmentId !== threadRef.environmentId) return false;
+    const surface = selectActiveRightPanelSurface(state.byThreadKey, mainRef);
+    return surface?.kind === "thread" && surface.threadId === threadRef.threadId;
+  });
+  // A file, diff, pull request or preview the pane's chat opens lands in this thread's right
+  // panel, which only the main chat draws; pop-outs hand their thread over the same way.
+  const panelKey = scopedThreadKey(threadRef);
+  const panelActions = useRightPanelStore(
+    (state) => state.userActionRevisionByThreadKey[panelKey] ?? 0,
+  );
+  const panelOpen = useRightPanelStore((state) => state.byThreadKey[panelKey]?.isOpen === true);
+  const [panelActionsAtOpen] = useState(panelActions);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the thread to the main chat when the pane opens something in the right panel
+  useEffect(() => {
+    if (panelOpen && panelActions !== panelActionsAtOpen && !inMainCell) onOpenInMain();
+  }, [inMainCell, onOpenInMain, panelActions, panelActionsAtOpen, panelOpen]);
+
+  if (gone) return null;
+  const panel: SideChatParentPanel = {
+    hostRef: threadRef,
+    openToolDiff: (target) => {
+      useDiffPanelStore.getState().selectToolCall(threadRef, target);
+      useRightPanelStore.getState().open(threadRef, "diff");
+    },
+    runShellCommand: onOpenInMain,
+  };
+  return (
+    // The attribute is how the main chat's shortcuts know a key was meant for this pane.
+    <div
+      data-side-chat-pane={threadRef.threadId}
+      data-testid="grid-thread-pane"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
+    >
+      <header
+        className={cn(
+          "flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-3",
+          // In the window's top row the bar is part of the desktop title bar.
+          place.topRow && isElectron && "drag-region wco:h-(--workspace-topbar-height)",
+          place.topRightCorner && "wco:pr-(--workspace-native-controls-inset)",
+        )}
+      >
+        {project ? <ProjectFavicon project={project} className="size-3.5 shrink-0" /> : null}
+        {project ? (
+          <span className="max-w-32 shrink-0 truncate text-xs text-muted-foreground">
+            {project.title}
+          </span>
+        ) : null}
+        {shell ? <ThreadRowLeadingStatus thread={shell} /> : null}
+        <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+          {shell?.title}
+        </h2>
+        <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close pane`} onClick={onClose}>
+          <XIcon />
+        </Button>
+      </header>
+      {inMainCell ? (
+        <PaneNotice>
+          <T>This chat is open as the main chat</T>
+        </PaneNotice>
+      ) : besideMain ? (
+        <PaneNotice>
+          <T>This chat is open beside the main chat</T>
+        </PaneNotice>
+      ) : loadFailure !== null && shell === null ? (
+        <PaneNotice>
+          <T>Could not load this thread</T>
+        </PaneNotice>
+      ) : (renderState === "loading" || renderState === "failed") &&
+        shell === null ? null : poppedOut ? (
+        <PoppedOutThreadState threadRef={threadRef} />
+      ) : (
+        <BackgroundThreadContext value>
+          <ComposerHandleContext value={null}>
+            <ChatView
+              environmentId={threadRef.environmentId}
+              threadId={threadRef.threadId}
+              routeKind="server"
+              embedded={panel}
+            />
+          </ComposerHandleContext>
+        </BackgroundThreadContext>
+      )}
+    </div>
+  );
+}
