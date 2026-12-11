@@ -23,6 +23,7 @@ export function PaneGridHost(props: {
   const navigate = useNavigate();
   const layout = usePaneLayoutStore((state) => state.layout);
   const clearPane = usePaneLayoutStore((state) => state.clearPane);
+  const swapWithMain = usePaneLayoutStore((state) => state.swapWithMain);
 
   if (layout.panes.length === 0) return props.children;
   return (
@@ -72,8 +73,8 @@ export function PaneGridHost(props: {
                   topRightCorner: cell === layout.cols - 1,
                 }}
                 onClose={() => clearPane(index)}
-                onOpenInMain={() => {
-                  clearPane(index);
+                onMakeMain={() => {
+                  swapWithMain(index, props.mainRef);
                   void navigate({
                     to: "/$environmentId/$threadId",
                     params: buildThreadRouteParams(pane),

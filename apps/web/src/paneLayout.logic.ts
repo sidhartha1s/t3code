@@ -72,6 +72,24 @@ export function setPane(layout: PaneLayout, index: number, threadRef: ScopedThre
   return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? threadRef : pane)) };
 }
 
+/** Whether "Open in pane" has somewhere to put a thread: a pane is empty and the thread has no cell. */
+export function canOpenInPane(
+  layout: PaneLayout,
+  threadRef: ScopedThreadRef,
+  mainRef: ScopedThreadRef | null,
+): boolean {
+  return layout.panes.includes(null) && !isOnScreen(layout, threadRef, mainRef);
+}
+
+/** The panes once a pane's chat becomes the main chat: the chat that was main takes its pane. */
+export function swapWithMain(
+  layout: PaneLayout,
+  index: number,
+  mainRef: ScopedThreadRef | null,
+): PaneLayout {
+  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? mainRef : pane)) };
+}
+
 export function clearPane(layout: PaneLayout, index: number): PaneLayout {
   return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? null : pane)) };
 }

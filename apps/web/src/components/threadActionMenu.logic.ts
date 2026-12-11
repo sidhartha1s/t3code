@@ -8,6 +8,7 @@ export type ThreadActionMenuId =
   | "find"
   | "popout"
   | "open-beside"
+  | "open-in-pane"
   | "new-thread-on-branch"
   | "filter-by-project"
   | "turn-into-project"
@@ -111,6 +112,8 @@ export interface ThreadActionMenuState {
   readonly isPoppedOut?: boolean;
   /** Another thread on the same machine is open, so this one can join it in the right panel. */
   readonly canOpenBeside?: boolean;
+  /** The window is split, a pane is empty and this thread is not on screen. */
+  readonly canOpenInPane?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
   readonly grouped?: boolean;
@@ -154,6 +157,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "find",
     "popout",
     "open-beside",
+    "open-in-pane",
     "new-thread-on-branch",
     "project-settings",
     "mark-unread",
@@ -261,6 +265,15 @@ export function buildThreadActionMenuItems(
             id: "open-beside" as const,
             label: resolve(msg("Open beside current thread")),
             icon: "columns-2",
+          },
+        ]
+      : []),
+    ...(state.canOpenInPane
+      ? [
+          {
+            id: "open-in-pane" as const,
+            label: resolve(msg("Open in pane")),
+            icon: "layout-grid",
           },
         ]
       : []),
