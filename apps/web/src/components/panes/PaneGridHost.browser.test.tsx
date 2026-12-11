@@ -1,3 +1,5 @@
+import "~/index.css";
+
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
@@ -13,7 +15,9 @@ import { PaneGridHost } from "./PaneGridHost";
 
 vi.mock("../../state/presentation", { spy: true });
 
-function setup() {
+// Wide enough for panes to show: under the `md` width only the main chat does.
+async function setup() {
+  await page.viewport(1400, 900);
   localStorage.clear();
   usePaneLayoutStore.setState({ layout: SINGLE_PANE_LAYOUT });
   return {
@@ -54,7 +58,7 @@ async function pickShape(name: string) {
 }
 
 it("splits the window from the Layout menu and brings the split back after a reload", async () => {
-  using _fixture = setup();
+  using _fixture = await setup();
   await using screen = await render(<Window />);
   const main = screen.getByTestId("route-thread");
   const cells = screen.getByTestId("pane-grid-cell");
@@ -86,7 +90,7 @@ it("splits the window from the Layout menu and brings the split back after a rel
 });
 
 it("keeps the main chat mounted when the window splits and goes back to Single", async () => {
-  using _fixture = setup();
+  using _fixture = await setup();
   await using screen = await render(<Window />);
   // The same node means React kept the thread view: its scroll, focus and selection survive.
   const node = screen.getByTestId("route-thread").element();
@@ -105,7 +109,7 @@ const chat = (id: string) =>
   scopeThreadRef(EnvironmentId.make("environment-studio"), ThreadId.make(id));
 
 it("keeps every column at its minimum width and scrolls the row sideways past that", async () => {
-  using _fixture = setup();
+  using _fixture = await setup();
   usePaneLayoutStore.setState({
     layout: { columns: [[MAIN_CELL], [chat("a"), chat("b")], [chat("c")], [null]] },
   });
@@ -141,7 +145,7 @@ it("keeps every column at its minimum width and scrolls the row sideways past th
 });
 
 it("keeps the main chat mounted when its cell moves to another column", async () => {
-  using _fixture = setup();
+  using _fixture = await setup();
   usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [null]] } });
   await using screen = await render(<Window />);
   const node = screen.getByTestId("route-thread").element();
@@ -154,8 +158,9 @@ it("keeps the main chat mounted when its cell moves to another column", async ()
 });
 
 it("opens a layout saved before columns, every chat in the cell it had", async () => {
-  using _fixture = setup();
+  using _fixture = await setup();
   // What the grid version left in local storage: 2x2 with a chat top right and one bottom left.
+  localStorage.clear();
   localStorage.setItem(
     "t3code:pane-layout:v1",
     JSON.stringify({
@@ -163,8 +168,9 @@ it("opens a layout saved before columns, every chat in the cell it had", async (
       version: 0,
     }),
   );
+  // The app reads its storage once, before it draws anything.
+  await usePaneLayoutStore.persist.rehydrate();
   await using screen = await render(<Window />);
-  await act(() => usePaneLayoutStore.persist.rehydrate());
 
   expect(usePaneLayoutStore.getState().layout.columns).toEqual([
     [MAIN_CELL, chat("b")],
@@ -175,7 +181,7 @@ it("opens a layout saved before columns, every chat in the cell it had", async (
 });
 
 it("says which machine a pane waits for while that machine has not loaded its chat", async () => {
-  using _fixture = setup();
+  using _fixture = await setup();
   using _machine = {
     [Symbol.dispose]: () => vi.mocked(useEnvironmentPresentation).mockRestore(),
   };

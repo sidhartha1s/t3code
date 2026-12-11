@@ -34,8 +34,9 @@ const GRID_STORAGE_KEY = "t3code:pane-layout:v1";
 function layoutStorage(): StateStorage {
   const storage = resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);
   return {
-    ...storage,
     getItem: (name) => storage.getItem(name) ?? storage.getItem(GRID_STORAGE_KEY),
+    setItem: (name, value) => storage.setItem(name, value),
+    removeItem: (name) => storage.removeItem(name),
   };
 }
 
