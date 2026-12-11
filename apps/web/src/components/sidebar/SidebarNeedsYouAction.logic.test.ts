@@ -5,7 +5,11 @@ import type {
 import { RuntimeRequestId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveNeedsYouAction, resolveNeedsYouWait } from "./SidebarNeedsYouAction.logic";
+import {
+  NEEDS_YOU_ACTIONS,
+  resolveNeedsYouAction,
+  resolveNeedsYouWait,
+} from "./SidebarNeedsYouAction.logic";
 
 function approval(
   id: string,
@@ -35,6 +39,17 @@ function pending(input: Partial<PendingThreadRequests>): PendingThreadRequests {
 
 const action = (requests: PendingThreadRequests | null, canOperate = true) =>
   resolveNeedsYouAction({ pending: requests, canOperate }).kind;
+
+describe("NEEDS_YOU_ACTIONS", () => {
+  it("gives one click only to a plain approval; every other wait opens the thread", () => {
+    expect(NEEDS_YOU_ACTIONS).toEqual({
+      approval: "approve",
+      flaggedApproval: "open",
+      question: "open",
+      other: "open",
+    });
+  });
+});
 
 describe("resolveNeedsYouAction", () => {
   it("approves a plain approval, the oldest one first as the chat does", () => {
