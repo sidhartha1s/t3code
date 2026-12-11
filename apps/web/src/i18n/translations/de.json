@@ -13467,6 +13467,13 @@
   "a3b079b8007da9b2": "Dieser Chat ist als Hauptchat geöffnet",
   "abc414d363e3a200": "Dieser Chat ist neben dem Hauptchat geöffnet",
   "197385c5e02b372f": "Ein Tag-Filter blendet diesen Chat aus",
+  "9d892d8b20bb7879": [
+    "Wartet auf ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "0bf5a4bd5605d089": "Layout",
   "7f5a37821edc1814": "Erlaubt",
   "86a2917f997a6e61": "Erlauben",

@@ -7,7 +7,7 @@ export type PaneBody =
   | "mainCell"
   | "besideMain"
   | "loadFailed"
-  | "blank"
+  | "waiting"
   | "poppedOut"
   | "chat";
 
@@ -31,7 +31,7 @@ export function resolvePaneBody(input: {
   if (input.besideMain) return "besideMain";
   if (!input.listed && input.loadFailed) return "loadFailed";
   if (!input.listed && (input.renderState === "loading" || input.renderState === "failed")) {
-    return "blank";
+    return "waiting";
   }
   return input.poppedOut ? "poppedOut" : "chat";
 }

@@ -1,11 +1,16 @@
-import { expect, it } from "vite-plus/test";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
 import { usePaneLayoutStore } from "../../paneLayoutStore";
+import { useEnvironmentPresentation } from "../../state/presentation";
 import { LayoutMenu } from "./LayoutMenu";
 import { PaneGridHost } from "./PaneGridHost";
+
+vi.mock("../../state/presentation", { spy: true });
 
 function setup() {
   localStorage.clear();
@@ -92,4 +97,27 @@ it("keeps the main chat mounted when the window splits and goes back to Single",
   await pickShape("Single");
   await expect.element(screen.getByTestId("pane-grid")).not.toBeInTheDocument();
   expect(screen.getByTestId("route-thread").element()).toBe(node);
+});
+
+it("says which machine a pane waits for while that machine has not loaded its chat", async () => {
+  using _fixture = setup();
+  using _machine = {
+    [Symbol.dispose]: () => vi.mocked(useEnvironmentPresentation).mockRestore(),
+  };
+  vi.mocked(useEnvironmentPresentation).mockReturnValue({
+    isReady: true,
+    presentation: { entry: { target: { label: "Studio Mac" } } },
+  } as unknown as ReturnType<typeof useEnvironmentPresentation>);
+  // No connection to this machine in the test, so its chats never finish loading.
+  const threadRef = scopeThreadRef(EnvironmentId.make("environment-studio"), ThreadId.make("a"));
+  usePaneLayoutStore.setState({ layout: { cols: 2, rows: 1, panes: [threadRef] } });
+  await using screen = await render(
+    <PaneGridHost mainRef={null}>
+      <main />
+    </PaneGridHost>,
+  );
+
+  await expect
+    .element(screen.getByTestId("grid-thread-pane"))
+    .toHaveTextContent("Waiting for Studio Mac");
 });
