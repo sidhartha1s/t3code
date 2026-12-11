@@ -30,7 +30,7 @@ export const NEEDS_YOU_ACTIONS = {
  * The longest request text a sidebar row shows whole (it wraps to about three lines). The user
  * approves from the row without seeing the chat, so a request they cannot read in full opens.
  */
-export const ONE_CLICK_APPROVAL_DETAIL_LENGTH = 60;
+const ONE_CLICK_APPROVAL_DETAIL_LENGTH = 60;
 
 /** Requests whose whole meaning is their text. Permission and app-access requests name an app and a reason the row has no room for. */
 const ONE_CLICK_REQUEST_KINDS: ReadonlySet<ThreadPendingApproval["requestKind"]> = new Set([

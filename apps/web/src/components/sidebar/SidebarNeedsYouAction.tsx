@@ -68,7 +68,6 @@ export function SidebarNeedsYouAction(props: {
       type="button"
       data-testid="sidebar-needs-you-action"
       disabled={responding}
-      aria-label={gt`Approve: ${{ detail: action.approval.detail ?? "" }}`}
       className={cn(className, "bg-primary text-primary-foreground hover:bg-primary/90")}
       onKeyDown={keepPressInButton}
       onPointerDown={keepInButton}
