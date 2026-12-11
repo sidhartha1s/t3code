@@ -6,7 +6,7 @@ import { classifyResultsRow, deriveResultsViewRows } from "./timelineResultsView
 
 type Row = MessagesTimelineRow;
 const runId = RunId.make("run-1");
-const NONE = { pendingApprovalRequestIds: new Set<string>(), revealedTurnIds: new Set<string>() };
+const NONE = { pendingApprovalRequestIds: new Set<string>(), revealedLineIds: new Set<string>() };
 
 const message = (id: string, role: "user" | "assistant"): Row =>
   ({
@@ -51,6 +51,19 @@ const toolGroup = (id: string, hiddenCount: number, summaryKind = "mixed"): Row 
     hasFailure: false,
   }) as Row;
 
+const failedGroup = (id: string): Row => ({ ...toolGroup(id, 5), hasFailure: true }) as Row;
+const live = (id: string, active: boolean): Row =>
+  ({
+    kind: "work-live",
+    id,
+    createdAt: "2026-01-01T00:00:00Z",
+    entry: workEntry(),
+    groupedEntries: [workEntry()],
+    groupId: `group:${id}`,
+    expanded: false,
+    active,
+  }) as Row;
+
 const event = (id: string, type: string): Row =>
   ({
     kind: "event",
@@ -76,7 +89,15 @@ describe("classifyResultsRow", () => {
     ["a subagent card", event("e", "subagent"), "step"],
     ["a secret request", event("e", "secret_request"), "result"],
     ["a stop", event("e", "run_interrupt_result"), "result"],
-    ["the live thinking line", { kind: "thinking", id: "t", createdAt: null } as Row, "step"],
+    ["a group whose last tool call failed", failedGroup("g"), "result"],
+    [
+      "a single failed command",
+      work("w", [workEntry({ toolLifecycleStatus: "failed" })]),
+      "result",
+    ],
+    ["the live thinking line", { kind: "thinking", id: "t", createdAt: null } as Row, "result"],
+    ["the tool call running now", live("l", true), "result"],
+    ["a live row that stopped being the current one", live("l", false), "step"],
     ["the turn's working line", { kind: "working", id: "w", createdAt: null } as Row, "result"],
   ] as const)("classifies %s as %s", (_name, row, expected) => {
     expect(classifyResultsRow(row, NONE)).toBe(expected);
@@ -125,13 +146,12 @@ describe("deriveResultsViewRows", () => {
     ]);
   });
 
-  it("shows a revealed turn whole, under one line that hides its steps again", () => {
-    expect(view(turn, { revealedTurnIds: new Set(["u1"]) })).toEqual([
+  it("shows only the clicked line's steps, under the line, which hides them again", () => {
+    expect(view(turn, { revealedLineIds: new Set(["hidden-steps:u1:1"]) })).toEqual([
       "u1",
-      "shown 9",
-      "g1",
-      "w1",
+      "hidden 6",
       "a1",
+      "shown 3",
       "g2",
       "edits",
       "a2",
@@ -141,9 +161,17 @@ describe("deriveResultsViewRows", () => {
     ]);
   });
 
-  it("reveals the turn holding find's match only when the match is hidden", () => {
+  it("reveals the run holding find's match only when the match is hidden", () => {
     expect(view(turn, { showRowId: "g3" }).slice(-3)).toEqual(["shown 4", "g3", "a3"]);
     expect(view(turn, { showRowId: "a3" })).toEqual(view(turn));
+  });
+
+  it("keeps a line's id when it is revealed, so the clicked line is the scroll anchor", () => {
+    const ids = (revealedLineIds: Set<string>) =>
+      deriveResultsViewRows(turn, { ...NONE, revealedLineIds })
+        .filter((row) => row.kind === "hidden-steps")
+        .map((row) => row.id);
+    expect(ids(new Set(["hidden-steps:u1:0"]))).toEqual(ids(new Set()));
   });
 
   it("gives each line an id stable within its turn", () => {

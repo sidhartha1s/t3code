@@ -583,15 +583,15 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const resultsView = useUiStateStore(
     (state) => state.threadResultsViewByKey[listIdentityKey] === true,
   );
-  const [revealedResultsTurnIds, setRevealedResultsTurnIds] = useState<ReadonlySet<string>>(
+  const [revealedHiddenStepLineIds, setRevealedHiddenStepLineIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const onToggleResultsTurn = (turnId: string) => {
-    // The turn's own message stays put while its steps open or close below it.
-    preserveDisclosurePosition(turnId, true);
-    setRevealedResultsTurnIds((existing) => {
+  const onToggleHiddenSteps = (lineId: string) => {
+    // The clicked line stays put while its steps open or close below it.
+    preserveDisclosurePosition(lineId, true);
+    setRevealedHiddenStepLineIds((existing) => {
       const next = new Set(existing);
-      if (!next.delete(turnId)) next.add(turnId);
+      if (!next.delete(lineId)) next.add(lineId);
       return next;
     });
   };
@@ -774,7 +774,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     resultsView
       ? deriveResultsViewRows(rawRows, {
           pendingApprovalRequestIds,
-          revealedTurnIds: revealedResultsTurnIds,
+          revealedLineIds: revealedHiddenStepLineIds,
           showRowId: activeFindMatch?.entryId,
         })
       : rawRows,
@@ -1386,7 +1386,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onForkFromRun,
     onToggleTurnFold,
     onToggleAttemptFold,
-    onToggleResultsTurn,
+    onToggleHiddenSteps,
     onToggleWorkGroup,
     onToggleWorkEntry: (anchorKey) => preserveDisclosurePosition(anchorKey, true),
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
