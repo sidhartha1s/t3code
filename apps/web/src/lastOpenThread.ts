@@ -55,3 +55,23 @@ export function __resetStartupRestoreForTests(): void {
 export function readStartupThread(storage?: StateStorage): ScopedThreadRef | null {
   return startupRestoreOpen ? readLastOpenThread(storage) : null;
 }
+
+/** How long the start page holds for the saved thread before it gives the user a draft instead. */
+export const STARTUP_REOPEN_WAIT_MS = 8_000;
+
+export type StartupStep = "reopen" | "wait" | "draft";
+
+/**
+ * What the start page does about the saved thread. It waits only while that thread could still
+ * be listed: its environment is still loading and the wait has not run out.
+ */
+export function startupStep(input: {
+  readonly hasSavedThread: boolean;
+  readonly listed: boolean;
+  readonly environmentSettled: boolean;
+  readonly waitExpired: boolean;
+}): StartupStep {
+  if (!input.hasSavedThread) return "draft";
+  if (input.listed) return "reopen";
+  return input.environmentSettled || input.waitExpired ? "draft" : "wait";
+}

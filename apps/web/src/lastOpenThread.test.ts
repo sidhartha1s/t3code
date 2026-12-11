@@ -8,6 +8,7 @@ import {
   readLastOpenThread,
   readStartupThread,
   recordLastOpenThread,
+  startupStep,
 } from "./lastOpenThread";
 import { createMemoryStorage } from "./lib/storage";
 
@@ -48,5 +49,34 @@ describe("last open thread", () => {
     expect(readStartupThread(storage)).toEqual(threadRef);
     closeStartupRestore();
     expect(readStartupThread(storage)).toBeNull();
+  });
+});
+
+describe("start page step for a saved thread", () => {
+  const waiting = {
+    hasSavedThread: true,
+    listed: false,
+    environmentSettled: false,
+    waitExpired: false,
+  };
+
+  it("starts a draft when nothing is saved", () => {
+    expect(startupStep({ ...waiting, hasSavedThread: false })).toBe("draft");
+  });
+
+  it("reopens the saved thread once it is listed, even after the wait ran out", () => {
+    expect(startupStep({ ...waiting, listed: true, waitExpired: true })).toBe("reopen");
+  });
+
+  it("waits while the thread's environment is still loading", () => {
+    expect(startupStep(waiting)).toBe("wait");
+  });
+
+  it("starts a draft when the environment settled without the thread", () => {
+    expect(startupStep({ ...waiting, environmentSettled: true })).toBe("draft");
+  });
+
+  it("starts a draft when the environment never answers within the wait", () => {
+    expect(startupStep({ ...waiting, waitExpired: true })).toBe("draft");
   });
 });
