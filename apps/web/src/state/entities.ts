@@ -39,6 +39,7 @@ import { environmentServerConfigsAtom } from "./server";
 import {
   allEnvironmentProjectSnapshotsReadyAtom,
   allEnvironmentShellsBootstrappedAtom,
+  environmentShellBootstrappedAtom,
 } from "./shell";
 import { environmentThreadDetails, environmentThreadShells } from "./threads";
 import { waitForAtomValue } from "./waitForAtomValue";
@@ -49,6 +50,9 @@ const EMPTY_VISIBLE_TURN_ITEMS: ReadonlyArray<OrchestrationV2ProjectedTurnItem> 
 
 const EMPTY_PROJECT_ATOM = Atom.make<EnvironmentProject | null>(null).pipe(
   Atom.withLabel("web-project:empty"),
+);
+const NO_ENVIRONMENT_BOOTSTRAP_ATOM = Atom.make(true).pipe(
+  Atom.withLabel("web-environment-shell-bootstrapped:none"),
 );
 const EMPTY_THREAD_REFS_ATOM = Atom.make(EMPTY_THREAD_REFS).pipe(
   Atom.withLabel("web-thread-refs:empty"),
@@ -138,6 +142,15 @@ export function useVisibleThreadShells(enabled = true): ReadonlyArray<Environmen
 
 export function useAllEnvironmentShellsBootstrapped(): boolean {
   return useAtomValue(allEnvironmentShellsBootstrappedAtom);
+}
+
+/** True once this environment's thread list is known; `null` has nothing to wait for. */
+export function useEnvironmentShellBootstrapped(environmentId: EnvironmentId | null): boolean {
+  return useAtomValue(
+    environmentId === null
+      ? NO_ENVIRONMENT_BOOTSTRAP_ATOM
+      : environmentShellBootstrappedAtom(environmentId),
+  );
 }
 
 export function useAllEnvironmentProjectSnapshotsReady(): boolean {

@@ -3,8 +3,7 @@ import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { m } from "../i18n/messages";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import { attachSidebarTree } from "../lib/sidebarTree";
-import { canOpenThreadInPanel } from "../lib/sideChatPane";
-import { useRightPanelStore } from "../rightPanelStore";
+import { canOpenThreadInPanel, openThreadBeside } from "../lib/sideChatPane";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
@@ -2003,7 +2002,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       groupDragThreads(dragKey)[0]?.group?.name ||
       (threadRef && readThreadShell(threadRef)?.title.trim()) ||
       gt`Thread`;
-    moveThreadContextDragGhost(point, { title, count: threads.length });
+    moveThreadContextDragGhost(point, { title, threads });
     return true;
   };
   const dropThreadContextDrag = (point: { x: number; y: number }) => {
@@ -3217,8 +3216,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }
           case "open-beside":
             if (isMobile) setOpenMobile(false);
-            if (canOpenThreadInPanel(threadRef, routeThreadRef))
-              useRightPanelStore.getState().openThread(routeThreadRef, thread.id);
+            openThreadBeside(threadRef, routeThreadRef);
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
