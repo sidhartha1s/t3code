@@ -2,7 +2,7 @@ import { part, plural, useGT } from "gt-react";
 import { use } from "react";
 import { TimelineRowCtx, type TimelineRow } from "./timelineRowContext";
 
-/** The results view's quiet line for a turn's hidden steps; a click shows or hides them. */
+/** The results view's quiet line for one run of hidden steps; a click shows or hides them. */
 export function HiddenStepsTimelineRow({
   row,
 }: {
@@ -15,7 +15,7 @@ export function HiddenStepsTimelineRow({
       type="button"
       aria-expanded={row.revealed}
       data-scroll-anchor-ignore
-      onClick={() => ctx.onToggleResultsTurn(row.turnId)}
+      onClick={() => ctx.onToggleHiddenSteps(row.id)}
       className="cursor-pointer select-none rounded-md px-1 text-xs text-muted-foreground/70 tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
     >
       {row.revealed

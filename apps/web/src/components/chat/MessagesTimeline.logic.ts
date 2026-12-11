@@ -729,13 +729,12 @@ type MessagesTimelineRowContent =
       mcpApp: McpAppReference;
     }
   | {
-      /** The results view's line standing in for a turn's hidden steps; see timelineResultsView.logic. */
+      /** The results view's line standing in for one run of hidden steps; see timelineResultsView.logic. */
       kind: "hidden-steps";
       id: string;
       createdAt: string | null;
-      turnId: string;
       steps: number;
-      /** The turn's steps are shown, so the line hides them again. */
+      /** The line's steps are shown under it, so it hides them again. */
       revealed: boolean;
     };
 
@@ -3051,12 +3050,7 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "hidden-steps": {
       const bh = b as typeof a;
-      return (
-        a.createdAt === bh.createdAt &&
-        a.turnId === bh.turnId &&
-        a.steps === bh.steps &&
-        a.revealed === bh.revealed
-      );
+      return a.createdAt === bh.createdAt && a.steps === bh.steps && a.revealed === bh.revealed;
     }
 
     case "assistant-meta": {

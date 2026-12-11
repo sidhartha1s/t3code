@@ -1,5 +1,5 @@
 import { toolGroupSummaryKind } from "@t3tools/client-runtime/work-log/presentation";
-import type { WorkLogEntry } from "../../session-logic";
+import { workEntryDisplayIndicatesToolFailure, type WorkLogEntry } from "../../session-logic";
 import { timelineRowHistoryEndOrdinal, type MessagesTimelineRow } from "./MessagesTimeline.logic";
 
 type Row = MessagesTimelineRow;
@@ -25,6 +25,7 @@ function workEntryNeedsTheUser(entry: WorkLogEntry, context: ResultsViewContext)
     entry.itemType === "user_input_request" ||
     entry.itemType === "error" ||
     entry.tone === "error" ||
+    workEntryDisplayIndicatesToolFailure(entry) ||
     entry.sourceActivityKind === "runtime.error" ||
     entry.itemType === "notification" ||
     entry.itemType === "system_notice"
@@ -55,14 +56,16 @@ const RESULTS_VIEW_ROWS: { readonly [K in RowKind]: ResultsRule<K> } = {
           toolGroupSummaryKind(row.groupedEntries) === "edit"
         ? "result"
         : "step",
-  // A group of file edits is the turn's file-change summary.
-  "work-toggle": (row) => (row.summaryKind === "edit" ? "result" : "step"),
+  // A group of file edits is the turn's file-change summary; a group that ended in a failure
+  // is something the user has to know about.
+  "work-toggle": (row) => (row.summaryKind === "edit" || row.hasFailure ? "result" : "step"),
   "context-compaction": (row) => (row.failed ? "result" : "step"),
   // Requests for the user, forks and stops stay; subagent cards are activity.
   event: (row) =>
     row.resourceSummary || row.projectedItem.item.type !== "subagent" ? "result" : "step",
-  "work-live": "step",
-  thinking: "step",
+  // What the agent is doing right now; without it a long running turn reads as stuck.
+  "work-live": (row) => (row.active ? "result" : "step"),
+  thinking: "result",
   "turn-fold": "step",
   "attempt-fold": "step",
   "viewed-images": "attached",
@@ -93,75 +96,55 @@ const THREAD_START_TURN_ID = "thread-start";
 
 /**
  * The results view: each turn keeps its results, and each run of its other rows
- * becomes one `hidden-steps` line. A revealed turn shows every row, under one line
- * that hides them again. `showRowId` (find's match) reveals its turn when the row is hidden.
+ * becomes one `hidden-steps` line. A revealed line shows its own run under it and
+ * hides it again on the next click; the rest of the turn stays as it was, so the
+ * clicked line does not move. `showRowId` (find's match) reveals the run holding it.
  */
 export function deriveResultsViewRows(
   rows: ReadonlyArray<Row>,
   input: ResultsViewContext & {
-    readonly revealedTurnIds: ReadonlySet<string>;
+    readonly revealedLineIds: ReadonlySet<string>;
     readonly showRowId?: string | null | undefined;
   },
 ): Row[] {
-  let turnId = THREAD_START_TURN_ID;
-  let previousShown = true;
-  const classified = rows.map((row) => {
-    if (row.kind === "message" && row.message.role === "user") turnId = row.id;
-    const rowClass = classifyResultsRow(row, input);
-    const shown = rowClass === "attached" ? previousShown : rowClass === "result";
-    previousShown = shown;
-    return { row, turnId, shown };
-  });
-  const revealedTurnIds = new Set(input.revealedTurnIds);
-  const stepsByTurn = new Map<string, number>();
-  for (const { row, turnId, shown } of classified) {
-    if (shown) continue;
-    if (row.id === input.showRowId) revealedTurnIds.add(turnId);
-    stepsByTurn.set(turnId, (stepsByTurn.get(turnId) ?? 0) + rowSteps(row));
-  }
-
   const result: Row[] = [];
-  const hiddenLine = (
-    turnId: string,
-    index: number | "revealed",
-    hidden: ReadonlyArray<Row>,
-    steps: number,
-  ): Row => ({
-    kind: "hidden-steps",
-    id: `hidden-steps:${turnId}:${index}`,
-    createdAt: hidden[0]?.createdAt ?? null,
-    historyEndOrdinal: hidden
-      .map(timelineRowHistoryEndOrdinal)
-      .findLast((ordinal) => ordinal !== undefined),
-    turnId,
-    steps: Math.max(1, steps),
-    revealed: index === "revealed",
-  });
-  let pending: Row[] = [];
-  let pendingTurnId = THREAD_START_TURN_ID;
+  let turnId = THREAD_START_TURN_ID;
   let lineIndex = 0;
+  let previousShown = true;
+  let pending: Row[] = [];
   const flush = () => {
     if (pending.length === 0) return;
-    const steps = pending.reduce((total, row) => total + rowSteps(row), 0);
-    result.push(hiddenLine(pendingTurnId, lineIndex, pending, steps));
+    const id = `hidden-steps:${turnId}:${lineIndex}`;
+    const revealed =
+      input.revealedLineIds.has(id) || pending.some((row) => row.id === input.showRowId);
+    result.push({
+      kind: "hidden-steps",
+      id,
+      createdAt: pending[0]?.createdAt ?? null,
+      historyEndOrdinal: pending
+        .map(timelineRowHistoryEndOrdinal)
+        .findLast((ordinal) => ordinal !== undefined),
+      steps: Math.max(
+        1,
+        pending.reduce((total, row) => total + rowSteps(row), 0),
+      ),
+      revealed,
+    });
+    if (revealed) result.push(...pending);
     lineIndex += 1;
     pending = [];
   };
-  const revealLinePlaced = new Set<string>();
-  for (const { row, turnId, shown } of classified) {
-    if (turnId !== pendingTurnId) {
+  for (const row of rows) {
+    if (row.kind === "message" && row.message.role === "user") {
       flush();
-      pendingTurnId = turnId;
+      turnId = row.id;
       lineIndex = 0;
     }
+    const rowClass = classifyResultsRow(row, input);
+    const shown = rowClass === "attached" ? previousShown : rowClass === "result";
+    previousShown = shown;
     if (shown) {
       flush();
-      result.push(row);
-    } else if (revealedTurnIds.has(turnId)) {
-      if (!revealLinePlaced.has(turnId)) {
-        revealLinePlaced.add(turnId);
-        result.push(hiddenLine(turnId, "revealed", [row], stepsByTurn.get(turnId) ?? 0));
-      }
       result.push(row);
     } else {
       pending.push(row);
