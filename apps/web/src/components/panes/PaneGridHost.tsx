@@ -1,14 +1,19 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
 import { openThreadInPane, usePaneLayoutStore } from "../../paneLayoutStore";
 import { buildThreadRouteParams } from "../../threadRoutes";
-import { GridThreadPane } from "./GridThreadPane";
 import { PaneEmptyCell } from "./PaneEmptyCell";
+
+// Loaded with the first pane, as pop-outs load their chat: a window that is never split, and a
+// test that stubs the thread view, never link the pane's copy of it.
+const GridThreadPane = lazy(() =>
+  import("./GridThreadPane").then((module) => ({ default: module.GridThreadPane })),
+);
 
 /**
  * Splits the main area into the layout's cells. `children` is the route's thread view and takes
@@ -63,23 +68,25 @@ export function PaneGridHost(props: {
                 onPick={(threadRef) => openThreadInPane(threadRef, cell)}
               />
             ) : (
-              <GridThreadPane
-                key={scopedThreadKey(pane)}
-                threadRef={pane}
-                mainRef={props.mainRef}
-                place={{
-                  topRow: cell < layout.cols,
-                  topRightCorner: cell === layout.cols - 1,
-                }}
-                onClose={() => clearPane(index)}
-                onOpenInMain={() => {
-                  clearPane(index);
-                  void navigate({
-                    to: "/$environmentId/$threadId",
-                    params: buildThreadRouteParams(pane),
-                  });
-                }}
-              />
+              <Suspense fallback={null}>
+                <GridThreadPane
+                  key={scopedThreadKey(pane)}
+                  threadRef={pane}
+                  mainRef={props.mainRef}
+                  place={{
+                    topRow: cell < layout.cols,
+                    topRightCorner: cell === layout.cols - 1,
+                  }}
+                  onClose={() => clearPane(index)}
+                  onOpenInMain={() => {
+                    clearPane(index);
+                    void navigate({
+                      to: "/$environmentId/$threadId",
+                      params: buildThreadRouteParams(pane),
+                    });
+                  }}
+                />
+              </Suspense>
             )}
           </section>
         );
