@@ -22,7 +22,7 @@ import {
   useVisibleThreadShells,
 } from "../state/entities";
 import { useEnvironments } from "../state/environments";
-import { readStartupThread } from "../lastOpenThread";
+import { readStartupThread, STARTUP_REOPEN_WAIT_MS, startupStep } from "../lastOpenThread";
 import { buildThreadRouteParams } from "../threadRoutes";
 
 function ChatIndexRouteView() {
@@ -53,6 +53,14 @@ function IndexDraftLanding() {
   const reopenEnvironmentBootstrapped = useEnvironmentShellBootstrapped(
     reopenRef?.environmentId ?? null,
   );
+  // A saved thread on a server that never answers must not hold the page blank.
+  const [reopenWaitExpired, setReopenWaitExpired] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- only a timer can report that the wait ran out
+  useEffect(() => {
+    if (reopenRef === null) return;
+    const timer = setTimeout(() => setReopenWaitExpired(true), STARTUP_REOPEN_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [reopenRef]);
   const reopenListed =
     reopenRef !== null &&
     threads.some(
@@ -73,7 +81,13 @@ function IndexDraftLanding() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reopens the last thread once it is listed, else starts a draft thread in the most recent project, and navigates to it while still on the index
   useEffect(() => {
     if (reopenRef !== null && isStillOnIndex()) {
-      if (reopenListed) {
+      const step = startupStep({
+        hasSavedThread: true,
+        listed: reopenListed,
+        environmentSettled: reopenEnvironmentBootstrapped,
+        waitExpired: reopenWaitExpired,
+      });
+      if (step === "reopen") {
         // Opened like a click on its sidebar row: only once the app is up and lists the thread.
         void router.navigate({
           to: "/$environmentId/$threadId",
@@ -82,8 +96,7 @@ function IndexDraftLanding() {
         });
         return;
       }
-      // The thread list is still arriving; the thread may yet be listed.
-      if (!reopenEnvironmentBootstrapped) return;
+      if (step === "wait") return;
     }
     // Starting a draft after the user has left would replace the page they picked.
     if (mostRecentProject === null || startedAttemptRef.current === attempt || !isStillOnIndex()) {
@@ -110,6 +123,7 @@ function IndexDraftLanding() {
     reopenEnvironmentBootstrapped,
     reopenListed,
     reopenRef,
+    reopenWaitExpired,
     router,
   ]);
 
