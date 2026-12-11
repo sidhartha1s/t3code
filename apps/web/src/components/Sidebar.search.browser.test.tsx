@@ -21,6 +21,8 @@ import { render } from "../../test/render";
 
 vi.mock("~/environments/primary/auth", { spy: true });
 vi.mock("~/components/ThreadRouteView", () => ({ ThreadRouteView: () => null }));
+// A pane is a second thread view; the chat route imports it.
+vi.mock("~/components/panes/GridThreadPane", () => ({ GridThreadPane: () => null }));
 
 vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
   const [actual, { fakeDriver }, Layer] = await Promise.all([
