@@ -141,8 +141,9 @@ describe("deriveResultsViewRows", () => {
     ]);
   });
 
-  it("reveals the turn holding find's match", () => {
+  it("reveals the turn holding find's match only when the match is hidden", () => {
     expect(view(turn, { showRowId: "g3" }).slice(-3)).toEqual(["shown 4", "g3", "a3"]);
+    expect(view(turn, { showRowId: "a3" })).toEqual(view(turn));
   });
 
   it("gives each line an id stable within its turn", () => {
