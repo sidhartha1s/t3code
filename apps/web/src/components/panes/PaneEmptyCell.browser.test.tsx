@@ -7,8 +7,6 @@ import { SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
 import { usePaneLayoutStore } from "../../paneLayoutStore";
 import { useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { makeThreadFixture } from "../../test-fixtures";
-// The grid loads the pane on demand; here it is loaded up front, so a click does not wait on it.
-import "./GridThreadPane";
 import { PaneGridHost } from "./PaneGridHost";
 
 vi.mock("../../state/entities", { spy: true });
