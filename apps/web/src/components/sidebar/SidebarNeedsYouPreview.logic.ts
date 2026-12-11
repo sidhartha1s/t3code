@@ -16,6 +16,14 @@ export function lastAssistantReply(items: ReadonlyArray<PreviewTurnItem>): strin
   return null;
 }
 
+/** A markdown reply as it reads: no heading or list marks, emphasis, code ticks or link targets. */
+export function markdownAsText(markdown: string): string {
+  return markdown
+    .replace(/^\s{0,3}(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/gm, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*|__|`/g, "");
+}
+
 /** One line of at most `length` characters: whitespace collapsed, cut on a word with an ellipsis. */
 export function clipPreview(text: string, length = NEEDS_YOU_PREVIEW_LENGTH): string {
   const line = text.replace(/\s+/g, " ").trim();
@@ -40,6 +48,7 @@ export function needsYouPreviewText(input: {
   if (approval) return clipPreview(approval.detail || approval.reason || approval.requestKind);
   const question = derivePendingUserInputs(input.pending?.userInputs ?? [])[0]?.questions[0];
   if (question) return clipPreview(question.question);
-  const text = input.runError ?? input.lastReply;
+  const text =
+    input.runError ?? (input.lastReply === null ? null : markdownAsText(input.lastReply));
   return text?.trim() ? clipPreview(text) : null;
 }

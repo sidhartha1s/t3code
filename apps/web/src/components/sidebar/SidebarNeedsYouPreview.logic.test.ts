@@ -90,6 +90,25 @@ describe("needsYouPreviewText", () => {
     ).toBe("Out of credits");
   });
 
+  it("reads a markdown reply as text, and keeps an approval's command as written", () => {
+    expect(
+      needsYouPreviewText({
+        pending: pending({}),
+        lastReply: "## Done\n- I added `clamp` to **the hero**, see [PR 12](https://x.y/12).",
+        runError: null,
+      }),
+    ).toBe("Done I added clamp to the hero, see PR 12.");
+    expect(
+      needsYouPreviewText({
+        pending: pending({
+          approvals: [approval("a", "2026-03-10T10:00:00.000Z", "rm `ls *.log`")],
+        }),
+        lastReply: null,
+        runError: null,
+      }),
+    ).toBe("rm `ls *.log`");
+  });
+
   it("falls back to the last reply, and to nothing before the detail loads", () => {
     expect(
       needsYouPreviewText({ pending: pending({}), lastReply: "Merged the PR.", runError: null }),
