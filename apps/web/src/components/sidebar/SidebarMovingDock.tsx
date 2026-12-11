@@ -11,6 +11,7 @@ import { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextM
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { resolveWorkingStartedAt } from "../Sidebar.logic";
+import { startThreadContextDrag } from "../chat/threadContextDrag";
 import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import { selectMovingThreads } from "./SidebarMovingDock.logic";
 import { WorkingDuration } from "./SidebarThreadRow";
@@ -109,6 +110,9 @@ function MovingDockItem(props: {
         isActive={props.isActive}
         data-testid="sidebar-moving-dock-item"
         onClick={() => props.onOpen(threadRef)}
+        onPointerDown={(event) =>
+          startThreadContextDrag(event.nativeEvent, threadRef, thread.title)
+        }
         onKeyDown={openContextMenuFromKeyboard}
         onContextMenu={(event) => {
           event.preventDefault();

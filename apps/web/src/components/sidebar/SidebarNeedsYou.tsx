@@ -6,7 +6,7 @@ import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
-import type { ComponentProps } from "react";
+import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -14,6 +14,7 @@ import { attachSidebarTree } from "../../lib/sidebarTree";
 import { useThreadShell } from "../../state/entities";
 import { useUiStateStore } from "../../uiStateStore";
 import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
+import { startThreadContextDrag } from "../chat/threadContextDrag";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SidebarGroup } from "../ui/sidebar";
 import { selectNeedsYouThreads } from "./SidebarNeedsYou.logic";
@@ -162,5 +163,21 @@ export function SidebarNeedsYou(props: {
 // The list is chosen from quiet shells; the row reads the live one, as the main list's rows do.
 function NeedsYouRow(props: RowProps) {
   const liveThread = useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id));
-  return <SidebarThreadRow {...props} thread={liveThread ?? props.thread} />;
+  const thread = liveThread ?? props.thread;
+  // Not sortable here: a drag only leaves the list, onto the composer or beside the chat.
+  const sortable = {
+    listeners: {
+      onPointerDown: (event: ReactPointerEvent) =>
+        startThreadContextDrag(
+          event.nativeEvent,
+          scopeThreadRef(thread.environmentId, thread.id),
+          thread.title,
+        ),
+    },
+    setNodeRef: noop,
+    transform: null,
+    transition: undefined,
+    isDragging: false,
+  };
+  return <SidebarThreadRow {...props} thread={thread} sortable={sortable} />;
 }
