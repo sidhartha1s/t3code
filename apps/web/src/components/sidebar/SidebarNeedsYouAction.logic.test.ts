@@ -90,7 +90,10 @@ describe("resolveNeedsYouAction", () => {
     ],
     ["there is no Approve option", { options: [{ decision: "decline", label: "No" }] }],
     ["it widens access", { fullAccessOverride: "ask_rule" }],
-    ["it runs push hooks", { pushHooks: {} as unknown as ThreadPendingApproval["pushHooks"] }],
+    [
+      "it runs push hooks",
+      { pushHooks: {} as unknown as NonNullable<ThreadPendingApproval["pushHooks"]> },
+    ],
   ])("opens the thread when %s", (_case, overrides) => {
     const requests = pending({ approvals: [approval("a", overrides)] });
     expect(resolveNeedsYouWait(requests).wait).toBe("flaggedApproval");
