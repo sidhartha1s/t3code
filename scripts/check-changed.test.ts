@@ -182,6 +182,9 @@ function launcherFixture() {
     "scripts/check-changed.ts",
     "scripts/check-changed-command.ts",
     ".github/scripts/ci-changes.cjs",
+    "apps/desktop/gt.config.json",
+    "apps/mobile/gt.config.json",
+    "apps/web/gt.config.json",
   ]) {
     write(file, NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", file), "utf8"));
   }
