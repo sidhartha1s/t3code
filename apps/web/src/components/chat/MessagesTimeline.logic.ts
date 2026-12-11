@@ -727,6 +727,15 @@ type MessagesTimelineRowContent =
       itemId: TurnItemId;
       revision: string;
       mcpApp: McpAppReference;
+    }
+  | {
+      /** The results view's line standing in for one run of hidden steps; see timelineResultsView.logic. */
+      kind: "hidden-steps";
+      id: string;
+      createdAt: string | null;
+      steps: number;
+      /** The line's steps are shown under it, so it hides them again. */
+      revealed: boolean;
     };
 
 export interface StableMessagesTimelineRowsState {
@@ -1798,6 +1807,8 @@ export function deriveMessagesTimelineRows(
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
     revealedMessageId?: MessageId | null;
+    /** No turn folds, so the results view can show every reply of a finished turn. */
+    unfoldTurns?: boolean;
   },
   resolve: MessageResolver = m,
 ): MessagesTimelineRow[] {
@@ -1847,7 +1858,9 @@ export function deriveMessagesTimelineRows(
   });
   const runlessWorkActive = input.isWorking && input.runlessWorkActive === true;
   const turnGroups =
-    input.toolCallVisibility === "zen" ? null : groupTimelineEntriesByTurn(timelineEntries);
+    input.toolCallVisibility === "zen" || input.unfoldTurns === true
+      ? null
+      : groupTimelineEntriesByTurn(timelineEntries);
   const foldsByAnchorEntryId =
     turnGroups === null
       ? new Map<string, TurnFold>()
@@ -3033,6 +3046,11 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
     case "worktree-setup": {
       const bw = b as typeof a;
       return a.snapshot === bw.snapshot && a.embedded === bw.embedded;
+    }
+
+    case "hidden-steps": {
+      const bh = b as typeof a;
+      return a.createdAt === bh.createdAt && a.steps === bh.steps && a.revealed === bh.revealed;
     }
 
     case "assistant-meta": {

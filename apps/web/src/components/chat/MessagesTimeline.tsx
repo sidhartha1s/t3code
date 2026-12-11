@@ -25,6 +25,9 @@ import { MarkdownFindContext } from "./markdownFindContext";
 import { ChatCanvasTimelineContext } from "./ChatCanvasContext";
 import { WorkLogBlock } from "./WorkLog";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
+import { HiddenStepsTimelineRow } from "./TimelineHiddenStepsRow";
+import { deriveResultsViewRows } from "./timelineResultsView.logic";
+import { useUiStateStore } from "../../uiStateStore";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
 import { deriveTimelineMinimapItems } from "./timelineMinimapItems";
 import {
@@ -577,6 +580,21 @@ const ConversationTimeline = memo(function ConversationTimeline({
       return next;
     });
   };
+  const resultsView = useUiStateStore(
+    (state) => state.threadResultsViewByKey[listIdentityKey] === true,
+  );
+  const [revealedHiddenStepLineIds, setRevealedHiddenStepLineIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const onToggleHiddenSteps = (lineId: string) => {
+    // The clicked line stays put while its steps open or close below it.
+    preserveDisclosurePosition(lineId, true);
+    setRevealedHiddenStepLineIds((existing) => {
+      const next = new Set(existing);
+      if (!next.delete(lineId)) next.add(lineId);
+      return next;
+    });
+  };
   const onToggleAttemptFold = (attemptId: RunAttemptId) => {
     preserveDisclosurePosition(`attempt-fold:${attemptId}`);
     setExpandedAttemptIds((existing) => {
@@ -750,8 +768,18 @@ const ConversationTimeline = memo(function ConversationTimeline({
     worktreeSetup,
     toolCallVisibility,
     revealedMessageId,
+    unfoldTurns: resultsView,
   });
-  const rows = useStableRows(rawRows, listIdentityKey);
+  const rows = useStableRows(
+    resultsView
+      ? deriveResultsViewRows(rawRows, {
+          pendingApprovalRequestIds,
+          revealedLineIds: revealedHiddenStepLineIds,
+          showRowId: activeFindMatch?.entryId,
+        })
+      : rawRows,
+    listIdentityKey,
+  );
   const readAloudSettings = useClientSettings((settings) => settings.readAloud);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Lends the read-aloud player a way back to a reply that virtualization unmounted.
   useEffect(
@@ -1358,6 +1386,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onForkFromRun,
     onToggleTurnFold,
     onToggleAttemptFold,
+    onToggleHiddenSteps,
     onToggleWorkGroup,
     onToggleWorkEntry: (anchorKey) => preserveDisclosurePosition(anchorKey, true),
     onCancelWorktreeSetup: onCancelWorktreeSetup ?? null,
@@ -2033,6 +2062,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
+      {row.kind === "hidden-steps" ? <HiddenStepsTimelineRow row={row} /> : null}
     </div>
   );
 });

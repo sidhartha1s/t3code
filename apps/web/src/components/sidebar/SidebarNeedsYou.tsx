@@ -7,7 +7,7 @@ import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react";
 import * as Schema from "effect/Schema";
-import type { ComponentProps, PointerEvent as ReactPointerEvent } from "react";
+import { memo, type ComponentProps, type PointerEvent as ReactPointerEvent } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useStableCallback } from "../../hooks/useStableCallback";
@@ -20,6 +20,8 @@ import { startThreadContextDrag } from "../chat/threadContextDrag";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SidebarGroup } from "../ui/sidebar";
 import { needsYouLastVisitedAt, selectNeedsYouThreads } from "./SidebarNeedsYou.logic";
+import { SidebarNeedsYouAction } from "./SidebarNeedsYouAction";
+import { SidebarNeedsYouPreview } from "./SidebarNeedsYouPreview";
 import { SidebarThreadRow, type SidebarProviderEntry } from "./SidebarThreadRow";
 
 type RowProps = ComponentProps<typeof SidebarThreadRow>;
@@ -176,23 +178,34 @@ export function SidebarNeedsYou(props: {
 }
 
 // The list is chosen from quiet shells; the row reads the live one, as the main list's rows do.
-function NeedsYouRow(props: RowProps) {
-  const liveThread = useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id));
-  const thread = liveThread ?? props.thread;
+// Memoized: the footer is a new element each render, so the row's own memo cannot skip it.
+const NeedsYouRow = memo(function NeedsYouRow(props: RowProps) {
+  const threadRef = scopeThreadRef(props.thread.environmentId, props.thread.id);
+  const thread = useThreadShell(threadRef) ?? props.thread;
+  const runError =
+    thread.latestRun?.status === "failed" ? (thread.runtime?.lastError ?? null) : null;
   // Not sortable here: a drag only leaves the list, onto the composer or beside the chat.
   const sortable = {
     listeners: {
       onPointerDown: (event: ReactPointerEvent) =>
-        startThreadContextDrag(
-          event.nativeEvent,
-          scopeThreadRef(thread.environmentId, thread.id),
-          thread.title,
-        ),
+        startThreadContextDrag(event.nativeEvent, threadRef, thread.title),
     },
     setNodeRef: noop,
     transform: null,
     transition: undefined,
     isDragging: false,
   };
-  return <SidebarThreadRow {...props} thread={thread} sortable={sortable} />;
-}
+  return (
+    <SidebarThreadRow
+      {...props}
+      thread={thread}
+      sortable={sortable}
+      footer={
+        <>
+          <SidebarNeedsYouPreview threadRef={threadRef} runError={runError} />
+          <SidebarNeedsYouAction threadRef={threadRef} onOpen={props.onThreadActivate} />
+        </>
+      }
+    />
+  );
+});
