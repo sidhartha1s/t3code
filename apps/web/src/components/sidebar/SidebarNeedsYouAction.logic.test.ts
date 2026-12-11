@@ -89,6 +89,13 @@ describe("resolveNeedsYouAction", () => {
       { options: [{ decision: "accept", label: "Yes", warning: "Runs as root" }] },
     ],
     ["there is no Approve option", { options: [{ decision: "decline", label: "No" }] }],
+    ["it asks for an app permission", { requestKind: "permission" }],
+    ["it asks for app access", { requestKind: "mcp-elicitation" }],
+    ["it does not say what it approves", { detail: "" }],
+    [
+      "its text is too long to read in the row",
+      { detail: `npm test && ${"x".repeat(40)} && git push --force origin main` },
+    ],
     ["it widens access", { fullAccessOverride: "ask_rule" }],
     [
       "it runs push hooks",
@@ -99,6 +106,13 @@ describe("resolveNeedsYouAction", () => {
     expect(resolveNeedsYouWait(requests).wait).toBe("flaggedApproval");
     expect(action(requests)).toBe("open");
   });
+
+  it.each(["command", "file-read", "file-change"] as const)(
+    "approves a short, plain %s request in one click",
+    (requestKind) => {
+      expect(action(pending({ approvals: [approval("a", { requestKind })] }))).toBe("approve");
+    },
+  );
 
   it("opens the thread without the right to operate its environment", () => {
     expect(action(pending({ approvals: [approval("a")] }), false)).toBe("open");

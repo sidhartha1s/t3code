@@ -21,7 +21,11 @@ import { toastManager } from "../ui/toast";
 import { resolveNeedsYouAction } from "./SidebarNeedsYouAction.logic";
 
 // Inside the row, whose click and Enter open the thread and whose pointerdown starts a drag.
-const keepInButton = (event: MouseEvent | KeyboardEvent | PointerEvent) => event.stopPropagation();
+const keepInButton = (event: MouseEvent | PointerEvent) => event.stopPropagation();
+// Only the keys that press a button; shortcuts such as Alt+J still reach the window.
+const keepPressInButton = (event: KeyboardEvent) => {
+  if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+};
 
 /**
  * The one button that resolves what a Needs-you thread waits for: Approve sends the decision the
@@ -64,8 +68,9 @@ export function SidebarNeedsYouAction(props: {
       type="button"
       data-testid="sidebar-needs-you-action"
       disabled={responding}
+      aria-label={gt`Approve: ${{ detail: action.approval.detail ?? "" }}`}
       className={cn(className, "bg-primary text-primary-foreground hover:bg-primary/90")}
-      onKeyDown={keepInButton}
+      onKeyDown={keepPressInButton}
       onPointerDown={keepInButton}
       onClick={(event) => {
         keepInButton(event);
@@ -80,7 +85,7 @@ export function SidebarNeedsYouAction(props: {
       data-testid="sidebar-needs-you-action"
       aria-label={gt`Open thread`}
       className={cn(className, "border border-border text-muted-foreground hover:text-foreground")}
-      onKeyDown={keepInButton}
+      onKeyDown={keepPressInButton}
       onPointerDown={keepInButton}
       onClick={(event) => {
         keepInButton(event);

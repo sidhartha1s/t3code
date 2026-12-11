@@ -4,6 +4,8 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 
 import { environmentThreadDetails } from "../../state/threads";
+import { cn } from "~/lib/utils";
+import { resolveNeedsYouWait } from "./SidebarNeedsYouAction.logic";
 import { lastAssistantReply, needsYouPreviewText } from "./SidebarNeedsYouPreview.logic";
 
 // A string, so the row re-renders only when the reply's text changes, not on every thread event.
@@ -24,10 +26,15 @@ export function SidebarNeedsYouPreview(props: {
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(props.threadRef));
   const lastReply = useAtomValue(lastReplyAtom(threadKey(props.threadRef)));
   const text = needsYouPreviewText({ pending, lastReply, runError: props.runError });
+  // A request the row can approve shows whole, since the user approves it from here.
+  const showsWhole = resolveNeedsYouWait(pending).wait === "approval";
   return (
     <p
       data-testid="sidebar-needs-you-preview"
-      className="min-w-0 flex-1 truncate text-xs leading-5 text-muted-foreground"
+      className={cn(
+        "min-w-0 flex-1 text-xs leading-5 text-muted-foreground",
+        showsWhole ? "break-all font-mono" : "truncate",
+      )}
     >
       {text}
     </p>
