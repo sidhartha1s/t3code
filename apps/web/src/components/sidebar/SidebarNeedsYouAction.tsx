@@ -10,7 +10,7 @@ import {
   type ScopedThreadRef,
 } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
-import { useState, type MouseEvent, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
@@ -20,8 +20,8 @@ import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { toastManager } from "../ui/toast";
 import { resolveNeedsYouAction } from "./SidebarNeedsYouAction.logic";
 
-// Inside the row, whose own click and Enter open the thread.
-const keepInButton = (event: MouseEvent | KeyboardEvent) => event.stopPropagation();
+// Inside the row, whose click and Enter open the thread and whose pointerdown starts a drag.
+const keepInButton = (event: MouseEvent | KeyboardEvent | PointerEvent) => event.stopPropagation();
 
 /**
  * The one button that resolves what a Needs-you thread waits for: Approve sends the decision the
@@ -66,6 +66,7 @@ export function SidebarNeedsYouAction(props: {
       disabled={responding}
       className={cn(className, "bg-primary text-primary-foreground hover:bg-primary/90")}
       onKeyDown={keepInButton}
+      onPointerDown={keepInButton}
       onClick={(event) => {
         keepInButton(event);
         void approve(action.approval.requestId);
@@ -80,6 +81,7 @@ export function SidebarNeedsYouAction(props: {
       aria-label={gt`Open thread`}
       className={cn(className, "border border-border text-muted-foreground hover:text-foreground")}
       onKeyDown={keepInButton}
+      onPointerDown={keepInButton}
       onClick={(event) => {
         keepInButton(event);
         props.onOpen(threadRef);
