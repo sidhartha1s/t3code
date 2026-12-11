@@ -33,12 +33,6 @@ import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolvePaneBody } from "./gridThreadPane.logic";
 
-/** Where a pane sits, for the parts of its title bar that share the desktop window's title bar. */
-export interface PaneCellPlace {
-  readonly topRow: boolean;
-  readonly topRightCorner: boolean;
-}
-
 function PaneNotice(props: { children: ReactNode }) {
   return (
     <Empty className="flex-1">
@@ -57,12 +51,13 @@ export function GridThreadPane(props: {
   readonly threadRef: ScopedThreadRef;
   /** The thread the route shows, which already has the first cell. */
   readonly mainRef: ScopedThreadRef | null;
-  readonly place: PaneCellPlace;
+  /** At the top of its column, where the title bar is part of the desktop window's title bar. */
+  readonly topRow: boolean;
   readonly onClose: () => void;
   /** Trades places with the main chat, which has the right panel and the terminal. */
   readonly onMakeMain: () => void;
 }) {
-  const { threadRef, mainRef, place, onClose, onMakeMain } = props;
+  const { threadRef, mainRef, topRow, onClose, onMakeMain } = props;
   const gt = useGT();
   const shell = useQuietThreadShell(threadRef);
   const project = useProject(
@@ -148,8 +143,7 @@ export function GridThreadPane(props: {
         className={cn(
           "flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-3",
           // In the window's top row the bar is part of the desktop title bar.
-          place.topRow && isElectron && "drag-region wco:h-(--workspace-topbar-height)",
-          place.topRightCorner && "wco:pr-(--workspace-native-controls-inset)",
+          topRow && isElectron && "drag-region wco:h-(--workspace-topbar-height)",
         )}
       >
         {project ? <ProjectFavicon project={project} className="size-3.5 shrink-0" /> : null}
@@ -178,7 +172,14 @@ export function GridThreadPane(props: {
             side="bottom"
           />
         )}
-        <Button variant="ghost-muted" size="icon-xs" aria-label={gt`Close pane`} onClick={onClose}>
+        <Button
+          variant="ghost-muted"
+          size="icon-xs"
+          aria-label={gt`Close pane`}
+          // Clear of the desktop window's own buttons by what the cell says they cover.
+          className="wco:mr-(--workspace-native-controls-inset)"
+          onClick={onClose}
+        >
           <XIcon />
         </Button>
       </header>

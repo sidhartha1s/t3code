@@ -4,16 +4,25 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-react";
 
+/** The cell of the thread the route shows. A layout has exactly one. */
+export const MAIN_CELL = "main";
+
+/** What a cell holds: the main chat, a chat in a pane, or nothing yet. */
+const PaneCell = Schema.Union([Schema.Literal(MAIN_CELL), Schema.Null, ScopedThreadRef]);
+export type PaneCell = typeof PaneCell.Type;
+
 /**
- * How the window is split. Cell 0 is the thread the route shows; `panes` are the cells after it
- * in reading order, each a thread or empty.
+ * How the window is split: columns side by side, each a stack of cells from the top. There is no
+ * limit on columns; the row scrolls sideways once they stop fitting.
  */
-export const PaneLayout = Schema.Struct({
-  cols: Schema.Number,
-  rows: Schema.Number,
-  panes: Schema.Array(Schema.NullOr(ScopedThreadRef)),
-});
+export const PaneLayout = Schema.Struct({ columns: Schema.Array(Schema.Array(PaneCell)) });
 export type PaneLayout = typeof PaneLayout.Type;
+
+/** A cell's place: its column from the left and its row from the top of that column. */
+export interface PaneCellAt {
+  readonly column: number;
+  readonly row: number;
+}
 
 export interface PaneShape {
   readonly cols: number;
@@ -22,7 +31,7 @@ export interface PaneShape {
   readonly label: string;
 }
 
-/** The shapes the Layout menu offers. A new shape is one more row. */
+/** The shapes the Layout menu offers, as shortcuts into the columns. A new shape is one more row. */
 export const PANE_SHAPES: ReadonlyArray<PaneShape> = [
   { cols: 1, rows: 1, label: msg("Single") },
   { cols: 2, rows: 1, label: msg("2 columns") },
@@ -30,46 +39,104 @@ export const PANE_SHAPES: ReadonlyArray<PaneShape> = [
   { cols: 2, rows: 2, label: msg("2x2") },
 ];
 
-export const SINGLE_PANE_LAYOUT: PaneLayout = { cols: 1, rows: 1, panes: [] };
+export const SINGLE_PANE_LAYOUT: PaneLayout = { columns: [[MAIN_CELL]] };
 
-export function isShape(layout: PaneLayout, shape: Pick<PaneShape, "cols" | "rows">): boolean {
-  return layout.cols === shape.cols && layout.rows === shape.rows;
+/** Whether the window shows more than the main chat. */
+export function isSplit(layout: PaneLayout): boolean {
+  return layout.columns.length > 1 || layout.columns.some((column) => column.length > 1);
 }
 
-/** Reshapes the window. Growing adds empty cells; shrinking keeps open chats ahead of empty cells. */
+export function isShape(layout: PaneLayout, shape: Pick<PaneShape, "cols" | "rows">): boolean {
+  return (
+    layout.columns.length === shape.cols &&
+    layout.columns.every((column) => column.length === shape.rows)
+  );
+}
+
+/** Every cell with its place, a row at a time: the top of each column, then the cells under them. */
+function cellsInReadingOrder(
+  layout: PaneLayout,
+): ReadonlyArray<{ at: PaneCellAt; cell: PaneCell }> {
+  const depth = Math.max(...layout.columns.map((column) => column.length));
+  return Array.from({ length: depth }, (_, row) =>
+    layout.columns.flatMap((cells, column) => {
+      const cell = cells[row];
+      return cell === undefined ? [] : [{ at: { column, row }, cell }];
+    }),
+  ).flat();
+}
+
+/**
+ * Reshapes the window into `cols` columns of `rows` cells, filled in reading order. Growing adds
+ * empty cells; shrinking keeps open chats ahead of empty cells, and never closes the main chat.
+ */
 export function applyShape(
   layout: PaneLayout,
   shape: Pick<PaneShape, "cols" | "rows">,
 ): PaneLayout {
-  const count = shape.cols * shape.rows - 1;
-  const kept =
-    layout.panes.length > count ? layout.panes.filter((pane) => pane !== null) : layout.panes;
+  const count = shape.cols * shape.rows;
+  const cells = cellsInReadingOrder(layout).map((entry) => entry.cell);
+  const kept = (cells.length > count ? cells.filter((cell) => cell !== null) : cells).slice(
+    0,
+    count,
+  );
+  if (!kept.includes(MAIN_CELL)) kept[count - 1] = MAIN_CELL;
   return {
-    cols: shape.cols,
-    rows: shape.rows,
-    panes: Array.from({ length: count }, (_, index) => kept[index] ?? null),
+    columns: Array.from({ length: shape.cols }, (_, column) =>
+      Array.from({ length: shape.rows }, (_, row) => kept[row * shape.cols + column] ?? null),
+    ),
   };
 }
 
-/** Whether a thread already has a cell: the route's thread has the first, the rest are panes. */
+function isThread(cell: PaneCell, key: string): boolean {
+  return cell !== null && cell !== MAIN_CELL && scopedThreadKey(cell) === key;
+}
+
+/** Where a pane shows the thread, or null when no pane does. */
+export function paneOf(layout: PaneLayout, threadRef: ScopedThreadRef): PaneCellAt | null {
+  const key = scopedThreadKey(threadRef);
+  return cellsInReadingOrder(layout).find((entry) => isThread(entry.cell, key))?.at ?? null;
+}
+
+/** Whether a thread already has a cell: the route's thread has the main one, the rest are panes. */
 export function isOnScreen(
   layout: PaneLayout,
   threadRef: ScopedThreadRef,
   mainRef: ScopedThreadRef | null,
 ): boolean {
-  const key = scopedThreadKey(threadRef);
-  return [mainRef, ...layout.panes].some((ref) => ref !== null && scopedThreadKey(ref) === key);
+  return (
+    (mainRef !== null && scopedThreadKey(mainRef) === scopedThreadKey(threadRef)) ||
+    paneOf(layout, threadRef) !== null
+  );
+}
+
+function replaceCell(layout: PaneLayout, at: PaneCellAt, next: PaneCell): PaneLayout {
+  return {
+    columns: layout.columns.map((cells, column) =>
+      column === at.column ? cells.map((cell, row) => (row === at.row ? next : cell)) : cells,
+    ),
+  };
+}
+
+/** The first cell without a chat, in reading order. */
+export function firstEmptyCell(layout: PaneLayout): PaneCellAt | null {
+  return cellsInReadingOrder(layout).find((entry) => entry.cell === null)?.at ?? null;
 }
 
 /**
- * Puts a thread in a pane, replacing the chat there. The layout comes back unchanged for a cell
- * the shape lacks and for a thread another pane already shows, so no chat is drawn twice.
+ * Puts a thread in a pane, replacing the chat there. The layout comes back unchanged for a place
+ * with no pane (none, or the main chat's) and for a thread another pane already shows, so no chat
+ * is drawn twice.
  */
-export function setPane(layout: PaneLayout, index: number, threadRef: ScopedThreadRef): PaneLayout {
-  if (index < 0 || index >= layout.panes.length || isOnScreen(layout, threadRef, null)) {
-    return layout;
-  }
-  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? threadRef : pane)) };
+export function setPane(
+  layout: PaneLayout,
+  at: PaneCellAt | null,
+  threadRef: ScopedThreadRef,
+): PaneLayout {
+  const cell = at === null ? undefined : layout.columns[at.column]?.[at.row];
+  if (at === null || cell === undefined || cell === MAIN_CELL) return layout;
+  if (paneOf(layout, threadRef) !== null) return layout;
+  return replaceCell(layout, at, threadRef);
 }
 
 /** Whether "Open in pane" has somewhere to put a thread: a pane is empty and the thread has no cell. */
@@ -78,11 +145,11 @@ export function canOpenInPane(
   threadRef: ScopedThreadRef,
   mainRef: ScopedThreadRef | null,
 ): boolean {
-  return layout.panes.includes(null) && !isOnScreen(layout, threadRef, mainRef);
+  return firstEmptyCell(layout) !== null && !isOnScreen(layout, threadRef, mainRef);
 }
 
 /**
- * The panes once the route's thread changes from `previousMain` to `nextMain`. A new main chat
+ * The layout once the route's thread changes from `previousMain` to `nextMain`. A new main chat
  * that sits in a pane trades places with the chat it replaces, whatever moved the route: Make
  * main, Back, the sidebar, a shortcut. The pane empties when there is nothing to trade, or when
  * the chat that was main is in another pane already.
@@ -93,28 +160,54 @@ export function followMainChat(
   nextMain: ScopedThreadRef | null,
 ): PaneLayout {
   if (nextMain === null) return layout;
-  const nextKey = scopedThreadKey(nextMain);
-  if (previousMain !== null && scopedThreadKey(previousMain) === nextKey) return layout;
-  const index = layout.panes.findIndex(
-    (pane) => pane !== null && scopedThreadKey(pane) === nextKey,
-  );
-  if (index === -1) return layout;
+  if (previousMain !== null && scopedThreadKey(previousMain) === scopedThreadKey(nextMain)) {
+    return layout;
+  }
+  const at = paneOf(layout, nextMain);
+  if (at === null) return layout;
   const replacement =
-    previousMain !== null && !isOnScreen(layout, previousMain, null) ? previousMain : null;
-  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? replacement : pane)) };
+    previousMain !== null && paneOf(layout, previousMain) === null ? previousMain : null;
+  return replaceCell(layout, at, replacement);
 }
 
-export function clearPane(layout: PaneLayout, index: number): PaneLayout {
-  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? null : pane)) };
+/** Empties a pane. The main chat's cell is not a pane and stays. */
+export function clearPane(layout: PaneLayout, at: PaneCellAt): PaneLayout {
+  return layout.columns[at.column]?.[at.row] === MAIN_CELL ? layout : replaceCell(layout, at, null);
 }
+
+/** Holds what a layout must: one main chat, no column without cells, no chat in two panes. */
+function isSound(layout: PaneLayout): boolean {
+  const cells = layout.columns.flat();
+  const threads = cells.flatMap((cell) =>
+    cell === null || cell === MAIN_CELL ? [] : [scopedThreadKey(cell)],
+  );
+  return (
+    cells.filter((cell) => cell === MAIN_CELL).length === 1 &&
+    layout.columns.every((column) => column.length > 0) &&
+    new Set(threads).size === threads.length
+  );
+}
+
+/** The layout as stored before columns: a grid whose first cell was the main chat. */
+const GridPaneLayout = Schema.Struct({
+  cols: Schema.Number,
+  rows: Schema.Number,
+  panes: Schema.Array(Schema.NullOr(ScopedThreadRef)),
+});
 
 const decodeStoredLayout = Schema.decodeUnknownOption(PaneLayout);
+const decodeStoredGridLayout = Schema.decodeUnknownOption(GridPaneLayout);
 
-/** A stored layout, or Single when it is missing, malformed or a shape the menu no longer offers. */
+/**
+ * A stored layout: columns as they were, or an older grid turned into columns with every chat in
+ * the cell it had. Single when it is missing or malformed.
+ */
 export function decodePaneLayout(stored: unknown): PaneLayout {
-  const layout = Option.getOrNull(decodeStoredLayout(stored));
-  if (layout === null || !PANE_SHAPES.some((shape) => isShape(layout, shape))) {
-    return SINGLE_PANE_LAYOUT;
-  }
-  return applyShape(layout, layout);
+  const grid = Option.getOrNull(decodeStoredGridLayout(stored));
+  const layout =
+    grid !== null &&
+    PANE_SHAPES.some((shape) => shape.cols === grid.cols && shape.rows === grid.rows)
+      ? applyShape({ columns: [[MAIN_CELL, ...grid.panes]] }, grid)
+      : Option.getOrNull(decodeStoredLayout(stored));
+  return layout !== null && isSound(layout) ? layout : SINGLE_PANE_LAYOUT;
 }

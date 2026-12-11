@@ -4,10 +4,11 @@ import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
-import { SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
+import { MAIN_CELL, SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
 import { usePaneLayoutStore } from "../../paneLayoutStore";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { LayoutMenu } from "./LayoutMenu";
+import { PANE_MIN_WIDTH_PX } from "./paneGrid.logic";
 import { PaneGridHost } from "./PaneGridHost";
 
 vi.mock("../../state/presentation", { spy: true });
@@ -99,6 +100,80 @@ it("keeps the main chat mounted when the window splits and goes back to Single",
   expect(screen.getByTestId("route-thread").element()).toBe(node);
 });
 
+// No connection to this machine in the tests, so its chats never load and a pane only waits.
+const chat = (id: string) =>
+  scopeThreadRef(EnvironmentId.make("environment-studio"), ThreadId.make(id));
+
+it("keeps every column at its minimum width and scrolls the row sideways past that", async () => {
+  using _fixture = setup();
+  usePaneLayoutStore.setState({
+    layout: { columns: [[MAIN_CELL], [chat("a"), chat("b")], [chat("c")], [null]] },
+  });
+  await using screen = await render(
+    <div className="flex" style={{ width: 4 * PANE_MIN_WIDTH_PX - 200 }}>
+      <PaneGridHost mainRef={null}>
+        <main data-testid="route-thread" />
+      </PaneGridHost>
+    </div>,
+  );
+  const grid = screen.getByTestId("pane-grid").element();
+  const cells = [...grid.querySelectorAll("[data-pane-cell]")];
+
+  expect(cells.map((cell) => cell.getAttribute("data-pane-cell"))).toEqual([
+    "0:0",
+    "1:0",
+    "1:1",
+    "2:0",
+    "3:0",
+  ]);
+  for (const cell of cells) {
+    expect(cell.getBoundingClientRect().width).toBeGreaterThanOrEqual(PANE_MIN_WIDTH_PX);
+  }
+  // Four columns do not fit, so the row is wider than the window and the last one is off screen.
+  expect(grid.scrollWidth).toBeGreaterThan(grid.clientWidth);
+  expect(cells[4]!.getBoundingClientRect().right).toBeGreaterThan(
+    grid.getBoundingClientRect().right,
+  );
+  // The stacked column splits its height between its two chats.
+  const [upper, lower] = [cells[1]!.getBoundingClientRect(), cells[2]!.getBoundingClientRect()];
+  expect(lower.top).toBeGreaterThanOrEqual(upper.bottom);
+  expect(Math.abs(upper.height - lower.height)).toBeLessThanOrEqual(1);
+});
+
+it("keeps the main chat mounted when its cell moves to another column", async () => {
+  using _fixture = setup();
+  usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [null]] } });
+  await using screen = await render(<Window />);
+  const node = screen.getByTestId("route-thread").element();
+  const left = () => screen.getByTestId("pane-grid-main").element().getBoundingClientRect().left;
+  const before = left();
+
+  await act(() => usePaneLayoutStore.setState({ layout: { columns: [[null], [MAIN_CELL]] } }));
+  expect(left()).toBeGreaterThan(before);
+  expect(screen.getByTestId("route-thread").element()).toBe(node);
+});
+
+it("opens a layout saved before columns, every chat in the cell it had", async () => {
+  using _fixture = setup();
+  // What the grid version left in local storage: 2x2 with a chat top right and one bottom left.
+  localStorage.setItem(
+    "t3code:pane-layout:v1",
+    JSON.stringify({
+      state: { layout: { cols: 2, rows: 2, panes: [chat("a"), chat("b"), null] } },
+      version: 0,
+    }),
+  );
+  await using screen = await render(<Window />);
+  await act(() => usePaneLayoutStore.persist.rehydrate());
+
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([
+    [MAIN_CELL, chat("b")],
+    [chat("a"), null],
+  ]);
+  expect(screen.getByTestId("grid-thread-pane").elements()).toHaveLength(2);
+  expect(screen.getByTestId("pane-empty-cell").elements()).toHaveLength(1);
+});
+
 it("says which machine a pane waits for while that machine has not loaded its chat", async () => {
   using _fixture = setup();
   using _machine = {
@@ -108,9 +183,8 @@ it("says which machine a pane waits for while that machine has not loaded its ch
     isReady: true,
     presentation: { entry: { target: { label: "Studio Mac" } } },
   } as unknown as ReturnType<typeof useEnvironmentPresentation>);
-  // No connection to this machine in the test, so its chats never finish loading.
-  const threadRef = scopeThreadRef(EnvironmentId.make("environment-studio"), ThreadId.make("a"));
-  usePaneLayoutStore.setState({ layout: { cols: 2, rows: 1, panes: [threadRef] } });
+  const threadRef = chat("a");
+  usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [threadRef]] } });
   await using screen = await render(
     <PaneGridHost mainRef={null}>
       <main />

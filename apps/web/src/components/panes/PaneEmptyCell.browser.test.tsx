@@ -3,7 +3,7 @@ import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
+import { MAIN_CELL, SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
 import { usePaneLayoutStore } from "../../paneLayoutStore";
 import { useQuietThreadShell, useQuietThreadShells } from "../../state/entities";
 import { makeThreadFixture } from "../../test-fixtures";
@@ -52,7 +52,7 @@ it("offers the chats that need the user in an empty pane, and a click opens one 
   using _layout = {
     [Symbol.dispose]: () => usePaneLayoutStore.setState({ layout: SINGLE_PANE_LAYOUT }),
   };
-  usePaneLayoutStore.setState({ layout: { cols: 2, rows: 1, panes: [null] } });
+  usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [null]] } });
   vi.mocked(useQuietThreadShells).mockReturnValue([waiting, subagent]);
   vi.mocked(useQuietThreadShell).mockImplementation((ref) =>
     ref?.threadId === waiting.id ? waiting : null,
@@ -72,8 +72,9 @@ it("offers the chats that need the user in an empty pane, and a click opens one 
   expect(cell.getByTestId("sidebar-row-card").elements()).toHaveLength(1);
 
   await row.click();
-  expect(usePaneLayoutStore.getState().layout.panes).toEqual([
-    scopeThreadRef(environmentId, waiting.id),
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([
+    [MAIN_CELL],
+    [scopeThreadRef(environmentId, waiting.id)],
   ]);
   const pane = screen.getByTestId("grid-thread-pane");
   await expect
@@ -91,7 +92,7 @@ it("makes a pane's chat the main chat, which takes the pane it leaves and gets i
   };
   const waitingRef = scopeThreadRef(environmentId, waiting.id);
   const mainRef = scopeThreadRef(environmentId, ThreadId.make("main"));
-  usePaneLayoutStore.setState({ layout: { cols: 2, rows: 1, panes: [waitingRef] } });
+  usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [waitingRef]] } });
   vi.mocked(useQuietThreadShell).mockImplementation((ref) =>
     ref?.threadId === waiting.id ? waiting : null,
   );
@@ -114,8 +115,8 @@ it("makes a pane's chat the main chat, which takes the pane it leaves and gets i
       </PaneGridHost>,
     );
   await routeShows(waitingRef);
-  expect(usePaneLayoutStore.getState().layout.panes).toEqual([mainRef]);
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([[MAIN_CELL], [mainRef]]);
   // Browser Back, a sidebar click or a shortcut: the pane gets its chat back.
   await routeShows(mainRef);
-  expect(usePaneLayoutStore.getState().layout.panes).toEqual([waitingRef]);
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([[MAIN_CELL], [waitingRef]]);
 });
