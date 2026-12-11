@@ -23311,5 +23311,25 @@
   "ca834f7ebabb9f37": [["label"], ": ", ["used"], " % verbraucht über ", ["accounts"], " Konten"],
   "39b83a62239554fc": "Richtung der Nutzungslimit-Balken auf Standard zurücksetzen",
   "1d28859f957f9a4b": "Verbraucht",
-  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"]
+  "4817dcff4ca87b3a": [["elapsed"], " % sollten jetzt verbraucht sein"],
+  "321e3a128232b99f": "Alles in diesem Thread anzeigen",
+  "c7cecd4bb2ee7325": "Nur Ergebnisse in diesem Thread anzeigen",
+  "7c55423d01a831e7": "Verlaufsansicht",
+  "2dd1fea50f2769cc": "Alles",
+  "dbd3ef8b36ad1390": "Ergebnisse",
+  "3c8d8fb9dc8ebfb2": [
+    [
+      "count",
+      "plural",
+      { "one": "1 Schritt ausblenden", "other": [["count"], " Schritte ausblenden"] }
+    ]
+  ],
+  "d84576c34c8b69dd": [
+    [
+      "count",
+      "plural",
+      { "one": "1 Schritt ausgeblendet", "other": [["count"], " Schritte ausgeblendet"] }
+    ]
+  ],
+  "d8696686a0022567": "Chat: Ergebnisansicht umschalten"
 }
