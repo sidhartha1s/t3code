@@ -1,15 +1,17 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
 import {
   applyShape,
   clearPane,
   decodePaneLayout,
+  firstEmptyCell,
   followMainChat,
   setPane,
   SINGLE_PANE_LAYOUT,
+  type PaneCellAt,
   type PaneLayout,
   type PaneShape,
 } from "./paneLayout.logic";
@@ -20,9 +22,21 @@ interface PaneLayoutStore {
   readonly setShape: (shape: Pick<PaneShape, "cols" | "rows">) => void;
   /** The thread the route shows; not kept, since the route itself comes back on reload. */
   readonly main: ScopedThreadRef | null;
-  readonly clearPane: (index: number) => void;
+  readonly clearPane: (at: PaneCellAt) => void;
   /** Tells the layout the route's thread, so a chat taken from a pane trades places with it. */
   readonly showMain: (mainRef: ScopedThreadRef | null) => void;
+}
+
+const STORAGE_KEY = "t3code:pane-layout:v2";
+/** The grid layout's key. Read until a columns layout is saved, and left for older builds. */
+const GRID_STORAGE_KEY = "t3code:pane-layout:v1";
+
+function layoutStorage(): StateStorage {
+  const storage = resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);
+  return {
+    ...storage,
+    getItem: (name) => storage.getItem(name) ?? storage.getItem(GRID_STORAGE_KEY),
+  };
 }
 
 export const usePaneLayoutStore = create<PaneLayoutStore>()(
@@ -31,7 +45,7 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
       layout: SINGLE_PANE_LAYOUT,
       main: null,
       setShape: (shape) => set((state) => ({ layout: applyShape(state.layout, shape) })),
-      clearPane: (index) => set((state) => ({ layout: clearPane(state.layout, index) })),
+      clearPane: (at) => set((state) => ({ layout: clearPane(state.layout, at) })),
       showMain: (mainRef) =>
         set((state) => ({
           main: mainRef,
@@ -39,10 +53,8 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
         })),
     }),
     {
-      name: "t3code:pane-layout:v1",
-      storage: createJSONStorage(() =>
-        resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
-      ),
+      name: STORAGE_KEY,
+      storage: createJSONStorage(layoutStorage),
       partialize: (state) => ({ layout: state.layout }),
       merge: (persisted, current) => ({
         ...current,
@@ -57,18 +69,13 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
 );
 
 /**
- * Opens a thread in a pane, from anywhere: a menu item, a drop, a pick in an empty cell. `cell`
- * counts the window's cells in reading order, where 0 is the main chat and so not a pane; leave
- * it out for the first empty pane. False when nothing changed: no such or no empty pane, or the
- * thread is in a pane already.
+ * Opens a thread in a pane, from anywhere: a menu item, a pick in an empty cell. Leave `at` out
+ * for the first empty pane. False when nothing changed: no such or no empty pane, or the thread is
+ * in a pane already.
  */
-export function openThreadInPane(threadRef: ScopedThreadRef, cell?: number): boolean {
+export function openThreadInPane(threadRef: ScopedThreadRef, at?: PaneCellAt): boolean {
   const { layout } = usePaneLayoutStore.getState();
-  const next = setPane(
-    layout,
-    cell === undefined ? layout.panes.indexOf(null) : cell - 1,
-    threadRef,
-  );
+  const next = setPane(layout, at ?? firstEmptyCell(layout), threadRef);
   if (next === layout) return false;
   usePaneLayoutStore.setState({ layout: next });
   return true;
