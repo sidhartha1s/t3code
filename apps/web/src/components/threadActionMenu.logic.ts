@@ -112,7 +112,7 @@ export interface ThreadActionMenuState {
   readonly isPoppedOut?: boolean;
   /** Another thread on the same machine is open, so this one can join it in the right panel. */
   readonly canOpenBeside?: boolean;
-  /** The window is split, a pane is empty and this thread is not on screen. */
+  /** This thread is not on screen, so it can open in a pane of its own. */
   readonly canOpenInPane?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;

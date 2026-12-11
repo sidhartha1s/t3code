@@ -128,33 +128,40 @@ function replaceCell(layout: PaneLayout, at: PaneCellAt, next: PaneCell): PaneLa
 }
 
 /** The first cell without a chat, in reading order. */
-export function firstEmptyCell(layout: PaneLayout): PaneCellAt | null {
+function firstEmptyCell(layout: PaneLayout): PaneCellAt | null {
   return cellsInReadingOrder(layout).find((entry) => entry.cell === null)?.at ?? null;
 }
 
 /**
  * Puts a thread in a pane, replacing the chat there. The layout comes back unchanged for a place
- * with no pane (none, or the main chat's) and for a thread another pane already shows, so no chat
- * is drawn twice.
+ * with no pane (outside the columns, or the main chat's cell) and for a thread another pane
+ * already shows, so no chat is drawn twice.
  */
 export function setPane(
   layout: PaneLayout,
-  at: PaneCellAt | null,
+  at: PaneCellAt,
   threadRef: ScopedThreadRef,
 ): PaneLayout {
-  const cell = at === null ? undefined : layout.columns[at.column]?.[at.row];
-  if (at === null || cell === undefined || cell === MAIN_CELL) return layout;
+  const cell = layout.columns[at.column]?.[at.row];
+  if (cell === undefined || cell === MAIN_CELL) return layout;
   if (paneOf(layout, threadRef) !== null) return layout;
   return replaceCell(layout, at, threadRef);
 }
 
-/** Whether "Open in pane" has somewhere to put a thread: a pane is empty and the thread has no cell. */
-export function canOpenInPane(
+/**
+ * Opens a thread from outside the panes, as the sidebar's "Open in pane" does: in the first empty
+ * cell, or with none in a new column at the right end. Unchanged for a thread on screen already.
+ */
+export function openInPane(
   layout: PaneLayout,
   threadRef: ScopedThreadRef,
   mainRef: ScopedThreadRef | null,
-): boolean {
-  return firstEmptyCell(layout) !== null && !isOnScreen(layout, threadRef, mainRef);
+): PaneLayout {
+  if (isOnScreen(layout, threadRef, mainRef)) return layout;
+  const empty = firstEmptyCell(layout);
+  return empty === null
+    ? { columns: [...layout.columns, [threadRef]] }
+    : replaceCell(layout, empty, threadRef);
 }
 
 /**
@@ -179,9 +186,42 @@ export function followMainChat(
   return replaceCell(layout, at, replacement);
 }
 
-/** Empties a pane. The main chat's cell is not a pane and stays. */
-export function clearPane(layout: PaneLayout, at: PaneCellAt): PaneLayout {
-  return layout.columns[at.column]?.[at.row] === MAIN_CELL ? layout : replaceCell(layout, at, null);
+function removeCell(layout: PaneLayout, at: PaneCellAt): PaneLayout {
+  return {
+    columns: layout.columns
+      .map((cells, column) => (column === at.column ? cells.toSpliced(at.row, 1) : cells))
+      .filter((cells) => cells.length > 0),
+  };
+}
+
+/**
+ * Closes a pane: the cells under it move up, and a column left without cells goes, so the others
+ * take its space. The main chat's cell closes through `closeMainPane`.
+ */
+export function closePane(layout: PaneLayout, at: PaneCellAt): PaneLayout {
+  const cell = layout.columns[at.column]?.[at.row];
+  return cell === undefined || cell === MAIN_CELL ? layout : removeCell(layout, at);
+}
+
+/**
+ * Closes the main chat's pane. The window always has a main chat, so the next chat in reading
+ * order (the one before, for the last) becomes it where it sits, and the cell the main chat had
+ * goes. `navigateTo` is that chat, for the route. Null when no other chat is open.
+ */
+export function closeMainPane(
+  layout: PaneLayout,
+): { readonly layout: PaneLayout; readonly navigateTo: ScopedThreadRef } | null {
+  const cells = cellsInReadingOrder(layout);
+  const mainIndex = cells.findIndex((entry) => entry.cell === MAIN_CELL);
+  const main = cells[mainIndex];
+  const next = [...cells.slice(mainIndex + 1), ...cells.slice(0, mainIndex).toReversed()].find(
+    (entry) => entry.cell !== null,
+  );
+  if (!main || !next || next.cell === null || next.cell === MAIN_CELL) return null;
+  return {
+    layout: removeCell(replaceCell(layout, next.at, MAIN_CELL), main.at),
+    navigateTo: next.cell,
+  };
 }
 
 /** Holds what a layout must: one main chat, no column without cells, no chat in two panes. */

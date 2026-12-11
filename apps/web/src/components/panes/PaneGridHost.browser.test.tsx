@@ -7,7 +7,7 @@ import { page } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { MAIN_CELL, SINGLE_PANE_LAYOUT } from "../../paneLayout.logic";
-import { usePaneLayoutStore } from "../../paneLayoutStore";
+import { openThreadInPane, usePaneLayoutStore } from "../../paneLayoutStore";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { LayoutMenu } from "./LayoutMenu";
 import { PANE_MIN_WIDTH_PX } from "./paneGrid.logic";
@@ -155,6 +155,89 @@ it("keeps the main chat mounted when its cell moves to another column", async ()
   await act(() => usePaneLayoutStore.setState({ layout: { columns: [[null], [MAIN_CELL]] } }));
   expect(left()).toBeGreaterThan(before);
   expect(screen.getByTestId("route-thread").element()).toBe(node);
+});
+
+it("closes a pane from its title bar and gives its space to the columns that stay", async () => {
+  using _fixture = await setup();
+  usePaneLayoutStore.setState({
+    layout: { columns: [[MAIN_CELL], [chat("a")], [chat("b"), null]] },
+  });
+  await using screen = await render(
+    <div className="flex" style={{ width: 1200 }}>
+      <PaneGridHost mainRef={null}>
+        <main data-testid="route-thread" />
+      </PaneGridHost>
+    </div>,
+  );
+  const width = (cell: string) =>
+    document.querySelector(`[data-pane-cell="${cell}"]`)!.getBoundingClientRect().width;
+  const closeButtons = () => screen.getByRole("button", { name: "Close pane" });
+  // Three columns share 1200 px, less the lines between them.
+  expect(Math.abs(width("0:0") - 400)).toBeLessThanOrEqual(1);
+
+  // Every pane has a title bar with close, an empty one too. The empty cell under B goes first.
+  expect(closeButtons().elements()).toHaveLength(3);
+  await closeButtons().nth(2).click();
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([
+    [MAIN_CELL],
+    [chat("a")],
+    [chat("b")],
+  ]);
+
+  // A's column goes with its only pane, and the two columns left share the row.
+  await closeButtons().nth(0).click();
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([[MAIN_CELL], [chat("b")]]);
+  expect(Math.abs(width("0:0") - 600)).toBeLessThanOrEqual(1);
+  expect(Math.abs(width("1:0") - 600)).toBeLessThanOrEqual(1);
+});
+
+it("closes the main chat's pane from its top bar: the next chat becomes the main chat", async () => {
+  using _fixture = await setup();
+  usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [chat("a")], [chat("b")]] } });
+  await using screen = await render(<Window />);
+  const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+
+  await screen.getByTestId("pane-close-main").click();
+  expect(navigate).toHaveBeenCalledWith(
+    expect.objectContaining({
+      params: { environmentId: chat("a").environmentId, threadId: chat("a").threadId },
+    }),
+  );
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([[MAIN_CELL], [chat("b")]]);
+
+  // With no other chat open there is no pane to close.
+  await act(() => usePaneLayoutStore.setState({ layout: SINGLE_PANE_LAYOUT }));
+  await expect.element(screen.getByTestId("pane-close-main")).not.toBeInTheDocument();
+});
+
+it("opens a chat from the sidebar's menu as a new column at the right end, scrolled into view", async () => {
+  using _fixture = await setup();
+  usePaneLayoutStore.setState({ layout: { columns: [[MAIN_CELL], [chat("a")]] } });
+  await using screen = await render(
+    <div className="flex" style={{ width: 2 * PANE_MIN_WIDTH_PX + 100 }}>
+      <PaneGridHost mainRef={null}>
+        <main data-testid="route-thread" />
+      </PaneGridHost>
+    </div>,
+  );
+  const grid = screen.getByTestId("pane-grid").element();
+
+  await act(() => openThreadInPane(chat("b")));
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([
+    [MAIN_CELL],
+    [chat("a")],
+    [chat("b")],
+  ]);
+  // The third column does not fit beside the other two, so the row scrolls to show it.
+  const added = document.querySelector('[data-pane-cell="2:0"]')!.getBoundingClientRect();
+  expect(grid.scrollLeft).toBeGreaterThan(0);
+  expect(Math.abs(added.right - grid.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+
+  // From Single it is the second column, and a chat on screen already opens nothing.
+  await act(() => usePaneLayoutStore.setState({ layout: SINGLE_PANE_LAYOUT }));
+  await act(() => openThreadInPane(chat("a")));
+  await act(() => openThreadInPane(chat("a")));
+  expect(usePaneLayoutStore.getState().layout.columns).toEqual([[MAIN_CELL], [chat("a")]]);
 });
 
 it("opens a layout saved before columns, every chat in the cell it had", async () => {

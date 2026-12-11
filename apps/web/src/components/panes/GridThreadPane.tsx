@@ -3,14 +3,11 @@ import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/enviro
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
-import { ArrowUpLeftIcon, XIcon } from "lucide-react";
+import { ArrowUpLeftIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-
-import { cn } from "~/lib/utils";
 
 import { ComposerHandleContext } from "../../composerHandleContext";
 import { useDiffPanelStore } from "../../diffPanelStore";
-import { isElectron } from "../../env";
 import type { SideChatParentPanel } from "../../lib/sideChatPane";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
 import { useProject, useQuietThreadShell } from "../../state/entities";
@@ -32,6 +29,7 @@ import { Button } from "../ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolvePaneBody } from "./gridThreadPane.logic";
+import { PaneTitleBar } from "./PaneTitleBar";
 
 function PaneNotice(props: { children: ReactNode }) {
   return (
@@ -139,13 +137,7 @@ export function GridThreadPane(props: {
       data-testid="grid-thread-pane"
       className="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <header
-        className={cn(
-          "flex h-9 shrink-0 items-center gap-1.5 border-b border-border/60 pr-1.5 pl-3",
-          // In the window's top row the bar is part of the desktop title bar.
-          topRow && isElectron && "drag-region wco:h-(--workspace-topbar-height)",
-        )}
-      >
+      <PaneTitleBar topRow={topRow} onClose={onClose}>
         {project ? <ProjectFavicon project={project} className="size-3.5 shrink-0" /> : null}
         {project ? (
           <span className="max-w-32 shrink-0 truncate text-xs text-muted-foreground">
@@ -172,17 +164,7 @@ export function GridThreadPane(props: {
             side="bottom"
           />
         )}
-        <Button
-          variant="ghost-muted"
-          size="icon-xs"
-          aria-label={gt`Close pane`}
-          // Clear of the desktop window's own buttons by what the cell says they cover.
-          className="wco:mr-(--workspace-native-controls-inset)"
-          onClick={onClose}
-        >
-          <XIcon />
-        </Button>
-      </header>
+      </PaneTitleBar>
       {body === "hidden" ? (
         <PaneNotice>
           <T>A tag filter hides this chat</T>

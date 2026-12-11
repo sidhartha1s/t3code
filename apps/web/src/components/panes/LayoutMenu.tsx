@@ -1,8 +1,10 @@
+import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
-import { LayoutGridIcon } from "lucide-react";
+import { LayoutGridIcon, XIcon } from "lucide-react";
 
-import { isShape, PANE_SHAPES, type PaneShape } from "../../paneLayout.logic";
+import { closeMainPane, isShape, PANE_SHAPES, type PaneShape } from "../../paneLayout.logic";
 import { usePaneLayoutStore } from "../../paneLayoutStore";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import {
   Menu,
@@ -32,15 +34,38 @@ function ShapeGlyph({ shape }: { shape: Pick<PaneShape, "cols" | "rows"> }) {
   );
 }
 
-/** Splits the window into panes. Lives with the panel toggles in the chat's top bar. */
+/**
+ * Splits the window into panes, and closes the main chat's own pane while another chat is open.
+ * Lives with the panel toggles in the chat's top bar.
+ */
 export function LayoutMenu() {
   const gt = useGT();
   const m = useMessages();
+  const navigate = useNavigate();
   const layout = usePaneLayoutStore((state) => state.layout);
   const setShape = usePaneLayoutStore((state) => state.setShape);
   const label = gt({ context: "menu that splits the window into panes" })`Layout`;
+  const closed = closeMainPane(layout);
   return (
-    <span className="me-1 flex shrink-0 [-webkit-app-region:no-drag]">
+    <span className="me-1 flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
+      {closed === null ? null : (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={gt`Close pane`}
+          data-testid="pane-close-main"
+          onClick={() => {
+            // The layout first: the route then finds its chat in the main cell, not in a pane.
+            usePaneLayoutStore.setState({ layout: closed.layout });
+            void navigate({
+              to: "/$environmentId/$threadId",
+              params: buildThreadRouteParams(closed.navigateTo),
+            });
+          }}
+        >
+          <XIcon className="size-4" />
+        </Button>
+      )}
       <Menu>
         <SharedTooltipTrigger
           render={

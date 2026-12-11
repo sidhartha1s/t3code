@@ -82,8 +82,10 @@ it("offers the chats that need the user in an empty pane, and a click opens one 
     .toBeVisible();
   await expect.element(pane.getByTestId("pane-chat")).toBeInTheDocument();
 
+  // Closing the only pane gives its space back: the window is Single again.
   await pane.getByRole("button", { name: "Close pane" }).click();
-  await expect.element(screen.getByTestId("pane-empty-cell")).toBeInTheDocument();
+  await expect.element(screen.getByTestId("pane-grid")).not.toBeInTheDocument();
+  expect(usePaneLayoutStore.getState().layout).toEqual(SINGLE_PANE_LAYOUT);
 });
 
 it("makes a pane's chat the main chat, which takes the pane it leaves and gets it back on Back", async () => {

@@ -250,7 +250,7 @@ import {
   snoozeWakeLabel,
   type SnoozePreset,
 } from "./Sidebar.snooze";
-import { canOpenInPane } from "../paneLayout.logic";
+import { isOnScreen } from "../paneLayout.logic";
 import { openThreadInPane, usePaneLayoutStore } from "../paneLayoutStore";
 import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 import { useStableCallback } from "../hooks/useStableCallback";
@@ -3134,11 +3134,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               canPopout: threadPopoutWindowsEnabled && threadPopoutsSupported,
               isPoppedOut: wasPoppedOut,
               canOpenBeside: canOpenThreadInPanel(threadRef, routeThreadRef),
-              canOpenInPane: canOpenInPane(
-                usePaneLayoutStore.getState().layout,
-                threadRef,
-                routeThreadRef,
-              ),
+              // Panes are hidden on a phone-sized window, where only the main chat shows.
+              canOpenInPane:
+                !isMobile &&
+                !isOnScreen(usePaneLayoutStore.getState().layout, threadRef, routeThreadRef),
               supports: {
                 settlement: configLoaded,
                 autoSettleOptOut: supportsAutoSettleOptOut,

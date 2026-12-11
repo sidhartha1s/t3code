@@ -5,10 +5,10 @@ import { createJSONStorage, persist, type StateStorage } from "zustand/middlewar
 import { resolveStorage } from "./lib/storage";
 import {
   applyShape,
-  clearPane,
+  closePane,
   decodePaneLayout,
-  firstEmptyCell,
   followMainChat,
+  openInPane,
   setPane,
   SINGLE_PANE_LAYOUT,
   type PaneCellAt,
@@ -22,7 +22,7 @@ interface PaneLayoutStore {
   readonly setShape: (shape: Pick<PaneShape, "cols" | "rows">) => void;
   /** The thread the route shows; not kept, since the route itself comes back on reload. */
   readonly main: ScopedThreadRef | null;
-  readonly clearPane: (at: PaneCellAt) => void;
+  readonly closePane: (at: PaneCellAt) => void;
   /** Tells the layout the route's thread, so a chat taken from a pane trades places with it. */
   readonly showMain: (mainRef: ScopedThreadRef | null) => void;
 }
@@ -46,7 +46,7 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
       layout: SINGLE_PANE_LAYOUT,
       main: null,
       setShape: (shape) => set((state) => ({ layout: applyShape(state.layout, shape) })),
-      clearPane: (at) => set((state) => ({ layout: clearPane(state.layout, at) })),
+      closePane: (at) => set((state) => ({ layout: closePane(state.layout, at) })),
       showMain: (mainRef) =>
         set((state) => ({
           main: mainRef,
@@ -70,14 +70,13 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
 );
 
 /**
- * Opens a thread in a pane, from anywhere: a menu item, a pick in an empty cell. Leave `at` out
- * for the first empty pane. False when nothing changed: no such or no empty pane, or the thread is
- * in a pane already.
+ * Opens a thread in a pane: in the cell at `at` for a pick in an empty cell, and without one where
+ * "Open in pane" puts it, the first empty cell or a new column at the right end. Nothing changes
+ * for a thread that is on screen already.
  */
-export function openThreadInPane(threadRef: ScopedThreadRef, at?: PaneCellAt): boolean {
-  const { layout } = usePaneLayoutStore.getState();
-  const next = setPane(layout, at ?? firstEmptyCell(layout), threadRef);
-  if (next === layout) return false;
-  usePaneLayoutStore.setState({ layout: next });
-  return true;
+export function openThreadInPane(threadRef: ScopedThreadRef, at?: PaneCellAt) {
+  const { layout, main } = usePaneLayoutStore.getState();
+  usePaneLayoutStore.setState({
+    layout: at ? setPane(layout, at, threadRef) : openInPane(layout, threadRef, main),
+  });
 }

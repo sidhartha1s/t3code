@@ -4,15 +4,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   applyShape,
-  canOpenInPane,
-  clearPane,
+  closeMainPane,
+  closePane,
   decodePaneLayout,
-  firstEmptyCell,
   followMainChat,
   isOnScreen,
   isShape,
   isSplit,
   MAIN_CELL,
+  openInPane,
   PANE_SHAPES,
   paneOf,
   setPane,
@@ -84,31 +84,50 @@ describe("setPane", () => {
     expect(setPane(grid, { column: 0, row: 1 }, a)).toBe(grid);
   });
 
-  it("ignores a place with no pane: none, outside the columns, or the main chat's cell", () => {
-    expect(setPane(grid, null, b)).toBe(grid);
+  it("ignores a place with no pane: outside the columns, or the main chat's cell", () => {
     expect(setPane(grid, { column: 2, row: 0 }, b)).toBe(grid);
     expect(setPane(grid, { column: 0, row: 2 }, b)).toBe(grid);
     expect(setPane(grid, { column: 0, row: 0 }, b)).toBe(grid);
   });
 });
 
-describe("clearPane", () => {
-  it("empties one pane and leaves the others where they are", () => {
-    expect(clearPane(columns([M, b], [a, null]), { column: 1, row: 0 })).toEqual(
-      columns([M, b], [null, null]),
-    );
+describe("closePane", () => {
+  it.each<[string, PaneCell[][], { column: number; row: number }, PaneCell[][]]>([
+    ["takes the last pane away and leaves Single", [[M], [a]], { column: 1, row: 0 }, [[M]]],
+    ["drops a column left without cells", [[M], [a], [b]], { column: 1, row: 0 }, [[M], [b]]],
+    ["drops the first column too", [[a], [M], [b]], { column: 0, row: 0 }, [[M], [b]]],
+    ["moves the cells under it up", [[M], [a, b, c]], { column: 1, row: 0 }, [[M], [b, c]]],
+    ["gives its space to the chat above", [[M, a], [b]], { column: 0, row: 1 }, [[M], [b]]],
+    ["closes an empty cell the same way", [[M, null], [a]], { column: 0, row: 1 }, [[M], [a]]],
+  ])("%s", (_name, before, at, after) => {
+    expect(closePane(columns(...before), at)).toEqual(columns(...after));
   });
 
-  it("leaves the main chat's cell alone", () => {
+  it("leaves the layout alone for the main chat's cell and for a place with no cell", () => {
     const grid = columns([M], [a]);
-    expect(clearPane(grid, { column: 0, row: 0 })).toBe(grid);
+    expect(closePane(grid, { column: 0, row: 0 })).toBe(grid);
+    expect(closePane(grid, { column: 1, row: 1 })).toBe(grid);
+    expect(closePane(grid, { column: 2, row: 0 })).toBe(grid);
   });
 });
 
-describe("firstEmptyCell", () => {
-  it("finds the first empty cell in reading order, or none", () => {
-    expect(firstEmptyCell(columns([M, null], [null, a]))).toEqual({ column: 1, row: 0 });
-    expect(firstEmptyCell(columns([M], [a]))).toBeNull();
+describe("closeMainPane", () => {
+  it.each<[string, PaneCell[][], PaneCell[][], typeof a]>([
+    ["hands the main cell to the chat beside it", [[M], [a], [b]], [[M], [b]], a],
+    ["hands it to the chat before it when it is last", [[a], [b], [M]], [[a], [M]], b],
+    // A is under the main chat and B beside it: B is next in reading order, and A gets the column.
+    ["gives its space to the chat under it", [[M, a], [b]], [[a], [M]], b],
+    ["skips empty cells", [[M], [null], [a]], [[null], [M]], a],
+  ])("%s", (_name, before, after, next) => {
+    expect(closeMainPane(columns(...before))).toEqual({
+      layout: columns(...after),
+      navigateTo: next,
+    });
+  });
+
+  it("has nothing to close while no other chat is open", () => {
+    expect(closeMainPane(SINGLE_PANE_LAYOUT)).toBeNull();
+    expect(closeMainPane(columns([M], [null]))).toBeNull();
   });
 });
 
@@ -124,18 +143,20 @@ describe("isOnScreen", () => {
   });
 });
 
-describe("canOpenInPane", () => {
-  const grid = columns([M, null], [a, null]);
-
-  it("needs an empty pane", () => {
-    expect(canOpenInPane(grid, b, null)).toBe(true);
-    expect(canOpenInPane(columns([M], [a]), b, null)).toBe(false);
-    expect(canOpenInPane(SINGLE_PANE_LAYOUT, b, null)).toBe(false);
+describe("openInPane", () => {
+  it("adds a column at the right end, from Single too", () => {
+    expect(openInPane(SINGLE_PANE_LAYOUT, a, null)).toEqual(columns([M], [a]));
+    expect(openInPane(columns([M, a], [b]), c, null)).toEqual(columns([M, a], [b], [c]));
   });
 
-  it("refuses a chat that is already on screen", () => {
-    expect(canOpenInPane(grid, a, null)).toBe(false);
-    expect(canOpenInPane(grid, b, b)).toBe(false);
+  it("fills the first empty cell in reading order before it adds a column", () => {
+    expect(openInPane(columns([M, null], [null, a]), b, null)).toEqual(columns([M, null], [b, a]));
+  });
+
+  it("changes nothing for a chat that is already on screen", () => {
+    const grid = columns([M, null], [a]);
+    expect(openInPane(grid, a, null)).toBe(grid);
+    expect(openInPane(grid, b, b)).toBe(grid);
   });
 });
 

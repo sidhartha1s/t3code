@@ -38,7 +38,7 @@ export function PaneGridHost(props: {
     void navigate({ to: "/$environmentId/$threadId", params: buildThreadRouteParams(threadRef) });
   const hostRef = useRef<HTMLDivElement | null>(null);
   const layout = usePaneLayoutStore((state) => state.layout);
-  const clearPane = usePaneLayoutStore((state) => state.clearPane);
+  const closePane = usePaneLayoutStore((state) => state.closePane);
   const showMain = usePaneLayoutStore((state) => state.showMain);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat the route takes from a pane trades places with the main chat, before the cell paints it twice
   useLayoutEffect(() => {
@@ -104,13 +104,15 @@ export function PaneGridHost(props: {
               <PaneEmptyCell
                 mainRef={props.mainRef}
                 onPick={(threadRef) => openThreadInPane(threadRef, at)}
+                topRow={at.row === 0}
+                onClose={() => closePane(at)}
               />
             ) : (
               <GridThreadPane
                 threadRef={cell}
                 mainRef={props.mainRef}
                 topRow={at.row === 0}
-                onClose={() => clearPane(at)}
+                onClose={() => closePane(at)}
                 onMakeMain={() => showAsMain(cell)}
               />
             )}
