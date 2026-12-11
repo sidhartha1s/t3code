@@ -81,13 +81,27 @@ export function canOpenInPane(
   return layout.panes.includes(null) && !isOnScreen(layout, threadRef, mainRef);
 }
 
-/** The panes once a pane's chat becomes the main chat: the chat that was main takes its pane. */
-export function swapWithMain(
+/**
+ * The panes once the route's thread changes from `previousMain` to `nextMain`. A new main chat
+ * that sits in a pane trades places with the chat it replaces, whatever moved the route: Make
+ * main, Back, the sidebar, a shortcut. The pane empties when there is nothing to trade, or when
+ * the chat that was main is in another pane already.
+ */
+export function followMainChat(
   layout: PaneLayout,
-  index: number,
-  mainRef: ScopedThreadRef | null,
+  previousMain: ScopedThreadRef | null,
+  nextMain: ScopedThreadRef | null,
 ): PaneLayout {
-  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? mainRef : pane)) };
+  if (nextMain === null) return layout;
+  const nextKey = scopedThreadKey(nextMain);
+  if (previousMain !== null && scopedThreadKey(previousMain) === nextKey) return layout;
+  const index = layout.panes.findIndex(
+    (pane) => pane !== null && scopedThreadKey(pane) === nextKey,
+  );
+  if (index === -1) return layout;
+  const replacement =
+    previousMain !== null && !isOnScreen(layout, previousMain, null) ? previousMain : null;
+  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? replacement : pane)) };
 }
 
 export function clearPane(layout: PaneLayout, index: number): PaneLayout {

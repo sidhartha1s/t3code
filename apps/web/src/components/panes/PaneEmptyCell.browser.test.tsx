@@ -85,7 +85,7 @@ it("offers the chats that need the user in an empty pane, and a click opens one 
   await expect.element(screen.getByTestId("pane-empty-cell")).toBeInTheDocument();
 });
 
-it("makes a pane's chat the main chat, which takes the pane it leaves", async () => {
+it("makes a pane's chat the main chat, which takes the pane it leaves and gets it back on Back", async () => {
   using _layout = {
     [Symbol.dispose]: () => usePaneLayoutStore.setState({ layout: SINGLE_PANE_LAYOUT }),
   };
@@ -102,9 +102,20 @@ it("makes a pane's chat the main chat, which takes the pane it leaves", async ()
   );
   const navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
 
+  // Make main only moves the route; the route change is what trades the places.
   await screen.getByRole("button", { name: "Make main" }).click();
-  expect(usePaneLayoutStore.getState().layout.panes).toEqual([mainRef]);
   expect(navigate).toHaveBeenCalledWith(
     expect.objectContaining({ params: { environmentId, threadId: waiting.id } }),
   );
+  const routeShows = (ref: typeof mainRef) =>
+    screen.rerender(
+      <PaneGridHost mainRef={ref}>
+        <main />
+      </PaneGridHost>,
+    );
+  await routeShows(waitingRef);
+  expect(usePaneLayoutStore.getState().layout.panes).toEqual([mainRef]);
+  // Browser Back, a sidebar click or a shortcut: the pane gets its chat back.
+  await routeShows(mainRef);
+  expect(usePaneLayoutStore.getState().layout.panes).toEqual([waitingRef]);
 });
