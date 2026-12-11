@@ -2416,8 +2416,10 @@ describe("MessagesTimeline results view", () => {
 
     await click(screen.button("1 step hidden"));
     await vi.waitFor(() => expect(screen.text()).toContain("Ran npm run build"));
-    expect(screen.text()).toContain("Ran npm test");
-    await click(screen.button("Hide 2 steps"));
+    // Only the clicked line's run opens; the turn's other run stays hidden.
+    expect(screen.text()).not.toContain("Ran npm test");
+    expect(screen.buttons("1 step hidden")).toHaveLength(1);
+    await click(screen.button("Hide 1 step"));
     await vi.waitFor(() => expect(screen.text()).not.toContain("Ran npm run build"));
 
     await click(screen.button("Everything"));

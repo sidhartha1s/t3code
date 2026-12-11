@@ -141,7 +141,7 @@ export function deriveResultsViewRows(
       lineIndex = 0;
     }
     const rowClass = classifyResultsRow(row, input);
-    const shown = rowClass === "attached" ? previousShown : rowClass === "result";
+    const shown: boolean = rowClass === "attached" ? previousShown : rowClass === "result";
     previousShown = shown;
     if (shown) {
       flush();
