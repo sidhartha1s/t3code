@@ -37,6 +37,8 @@ import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
 import { MessagesTimeline } from "./MessagesTimeline";
+import { ResultsViewToggle } from "./ResultsViewToggle";
+import { useUiStateStore } from "../../uiStateStore";
 import { ScrollToEndButton } from "./TimelineOverlays";
 import { useTimelineFollow } from "./useTimelineFollow";
 import { resolveTimelineIsAtEnd } from "./MessagesTimeline.logic";
@@ -2365,5 +2367,60 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     const row = screen.container.querySelector('[data-work-entry-id="cmd-trailing-running"]');
     expect(row).not.toBeNull();
     expect(row?.textContent).toContain("git status");
+  });
+});
+
+describe("MessagesTimeline results view", () => {
+  const runId = RunId.make("results-run");
+  const entries = [
+    message("Fix the build", { runId }, "ask"),
+    work("cmd-build", { runId, label: "Ran npm run build", tone: "tool" }),
+    message("The build fails on a missing import.", { role: "assistant", runId }, "found"),
+    work("cmd-test", { runId, label: "Ran npm test", tone: "tool" }),
+    work("err", { runId, label: "Sandbox denied network", tone: "error", itemType: "error" }),
+    message("Fixed the import; the build passes.", { role: "assistant", runId }, "done"),
+  ];
+  const latestRun = {
+    runId,
+    status: "completed" as const,
+    startedAt: CREATED_AT,
+    completedAt: CREATED_AT,
+  };
+
+  it("switches one chat to its results and shows a turn's hidden steps on demand", async () => {
+    const props = { ...baseProps(), latestRun };
+    onTestFinished(() =>
+      useUiStateStore.getState().setThreadResultsView(props.routeThreadKey, false),
+    );
+    await using screen = await renderElement(
+      <>
+        <ResultsViewToggle threadKey={props.routeThreadKey} />
+        <MessagesTimeline {...props} timelineEntries={entries} />
+      </>,
+    );
+    // Everything: the finished turn folds its work and middle reply away.
+    await expect.element(screen.getByRole("button", { name: /^Worked for/ })).toBeVisible();
+    expect(screen.text()).not.toContain("The build fails on a missing import.");
+
+    await click(screen.button("Results"));
+    await vi.waitFor(() => expect(screen.text()).toContain("The build fails on a missing import."));
+    expect(screen.text()).toContain("Fixed the import; the build passes.");
+    expect(screen.text()).toContain("Sandbox denied network");
+    expect(screen.text()).not.toContain("Ran npm run build");
+    expect(screen.text()).not.toContain("Ran npm test");
+    expect(screen.buttons("1 step hidden")).toHaveLength(2);
+    expect(useUiStateStore.getState().threadResultsViewByKey[props.routeThreadKey]).toBe(true);
+    expect(useUiStateStore.getState().threadResultsViewByKey["environment-local:other"]).toBe(
+      undefined,
+    );
+
+    await click(screen.button("1 step hidden"));
+    await vi.waitFor(() => expect(screen.text()).toContain("Ran npm run build"));
+    expect(screen.text()).toContain("Ran npm test");
+    await click(screen.button("Hide 2 steps"));
+    await vi.waitFor(() => expect(screen.text()).not.toContain("Ran npm run build"));
+
+    await click(screen.button("Everything"));
+    await expect.element(screen.getByRole("button", { name: /^Worked for/ })).toBeVisible();
   });
 });
