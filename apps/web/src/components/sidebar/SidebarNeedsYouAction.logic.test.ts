@@ -82,21 +82,14 @@ describe("resolveNeedsYouAction", () => {
     ).toBe("approve");
   });
 
-  it.each([
-    ["the provider can no longer answer", { responseCapability: "not_resumable" as const }],
+  it.each<[string, Partial<ThreadPendingApproval>]>([
+    ["the provider can no longer answer", { responseCapability: "not_resumable" }],
     [
       "Approve carries a warning",
-      { options: [{ decision: "accept" as const, label: "Yes", warning: "Runs as root" }] },
+      { options: [{ decision: "accept", label: "Yes", warning: "Runs as root" }] },
     ],
-    ["there is no Approve option", { options: [{ decision: "decline" as const, label: "No" }] }],
-    [
-      "it widens access",
-      {
-        fullAccessOverride: {
-          reason: "sandbox_unsupported",
-        } as unknown as ThreadPendingApproval["fullAccessOverride"],
-      },
-    ],
+    ["there is no Approve option", { options: [{ decision: "decline", label: "No" }] }],
+    ["it widens access", { fullAccessOverride: "ask_rule" }],
     ["it runs push hooks", { pushHooks: {} as unknown as ThreadPendingApproval["pushHooks"] }],
   ])("opens the thread when %s", (_case, overrides) => {
     const requests = pending({ approvals: [approval("a", overrides)] });
