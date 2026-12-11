@@ -94,7 +94,7 @@ const THREAD_START_TURN_ID = "thread-start";
 /**
  * The results view: each turn keeps its results, and each run of its other rows
  * becomes one `hidden-steps` line. A revealed turn shows every row, under one line
- * that hides them again. `showRowId` (find's match) reveals the turn that holds it.
+ * that hides them again. `showRowId` (find's match) reveals its turn when the row is hidden.
  */
 export function deriveResultsViewRows(
   rows: ReadonlyArray<Row>,
@@ -115,8 +115,9 @@ export function deriveResultsViewRows(
   const revealedTurnIds = new Set(input.revealedTurnIds);
   const stepsByTurn = new Map<string, number>();
   for (const { row, turnId, shown } of classified) {
+    if (shown) continue;
     if (row.id === input.showRowId) revealedTurnIds.add(turnId);
-    if (!shown) stepsByTurn.set(turnId, (stepsByTurn.get(turnId) ?? 0) + rowSteps(row));
+    stepsByTurn.set(turnId, (stepsByTurn.get(turnId) ?? 0) + rowSteps(row));
   }
 
   const result: Row[] = [];
