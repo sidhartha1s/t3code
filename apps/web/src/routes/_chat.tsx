@@ -19,7 +19,10 @@ function ChatRouteLayout() {
         <ThreadLinkPrompt threadRef={shownTarget.threadRef} />
       ) : null}
       {shownTarget ? (
-        <PaneGridHost background={modalOpen}>
+        <PaneGridHost
+          mainRef={shownTarget.kind === "server" ? shownTarget.threadRef : null}
+          background={modalOpen}
+        >
           <ThreadRouteView target={shownTarget} background={modalOpen} />
         </PaneGridHost>
       ) : modalOpen ? (

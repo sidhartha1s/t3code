@@ -1,3 +1,4 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -48,6 +49,31 @@ export function applyShape(
     rows: shape.rows,
     panes: Array.from({ length: count }, (_, index) => kept[index] ?? null),
   };
+}
+
+/** Whether a thread already has a cell: the route's thread has the first, the rest are panes. */
+export function isOnScreen(
+  layout: PaneLayout,
+  threadRef: ScopedThreadRef,
+  mainRef: ScopedThreadRef | null,
+): boolean {
+  const key = scopedThreadKey(threadRef);
+  return [mainRef, ...layout.panes].some((ref) => ref !== null && scopedThreadKey(ref) === key);
+}
+
+/**
+ * Puts a thread in a pane, replacing the chat there. The layout comes back unchanged for a cell
+ * the shape lacks and for a thread another pane already shows, so no chat is drawn twice.
+ */
+export function setPane(layout: PaneLayout, index: number, threadRef: ScopedThreadRef): PaneLayout {
+  if (index < 0 || index >= layout.panes.length || isOnScreen(layout, threadRef, null)) {
+    return layout;
+  }
+  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? threadRef : pane)) };
+}
+
+export function clearPane(layout: PaneLayout, index: number): PaneLayout {
+  return { ...layout, panes: layout.panes.map((pane, at) => (at === index ? null : pane)) };
 }
 
 const decodeStoredLayout = Schema.decodeUnknownOption(PaneLayout);

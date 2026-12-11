@@ -2,7 +2,15 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { applyShape, decodePaneLayout, PANE_SHAPES, SINGLE_PANE_LAYOUT } from "./paneLayout.logic";
+import {
+  applyShape,
+  clearPane,
+  decodePaneLayout,
+  isOnScreen,
+  PANE_SHAPES,
+  setPane,
+  SINGLE_PANE_LAYOUT,
+} from "./paneLayout.logic";
 
 const environmentId = EnvironmentId.make("environment-local");
 const ref = (id: string) => scopeThreadRef(environmentId, ThreadId.make(id));
@@ -29,6 +37,40 @@ describe("applyShape", () => {
     const grid = { cols: 2, rows: 2, panes: [null, a, b] };
     expect(applyShape(grid, { cols: 2, rows: 1 })).toEqual({ cols: 2, rows: 1, panes: [a] });
     expect(applyShape(grid, { cols: 1, rows: 1 })).toEqual(SINGLE_PANE_LAYOUT);
+  });
+});
+
+describe("setPane", () => {
+  const grid = { cols: 2, rows: 2, panes: [a, null, null] };
+
+  it("puts a chat in an empty pane and replaces the chat in a taken one", () => {
+    expect(setPane(grid, 2, b).panes).toEqual([a, null, b]);
+    expect(setPane(grid, 0, b).panes).toEqual([b, null, null]);
+  });
+
+  it("never shows one chat in two panes", () => {
+    expect(setPane(grid, 1, a)).toBe(grid);
+  });
+
+  it("ignores a cell the shape does not have", () => {
+    expect(setPane(grid, 3, b)).toBe(grid);
+    expect(setPane(grid, -1, b)).toBe(grid);
+  });
+});
+
+describe("clearPane", () => {
+  it("empties one pane and leaves the others where they are", () => {
+    expect(clearPane({ cols: 2, rows: 2, panes: [a, b, null] }, 0).panes).toEqual([null, b, null]);
+  });
+});
+
+describe("isOnScreen", () => {
+  const columns = { cols: 2, rows: 1, panes: [a] };
+
+  it("finds a chat in a pane or in the main cell, and no other", () => {
+    expect(isOnScreen(columns, a, null)).toBe(true);
+    expect(isOnScreen(columns, b, b)).toBe(true);
+    expect(isOnScreen(columns, b, null)).toBe(false);
   });
 });
 

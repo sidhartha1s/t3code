@@ -1,16 +1,29 @@
-import { T } from "gt-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
-import { usePaneLayoutStore } from "../../paneLayoutStore";
+import { openThreadInPane, usePaneLayoutStore } from "../../paneLayoutStore";
+import { buildThreadRouteParams } from "../../threadRoutes";
+import { GridThreadPane } from "./GridThreadPane";
+import { PaneEmptyCell } from "./PaneEmptyCell";
 
 /**
  * Splits the main area into the layout's cells. `children` is the route's thread view and takes
  * the first cell; with a single cell it is returned as it is, so nothing wraps it.
  */
-export function PaneGridHost(props: { children: ReactNode; background?: boolean }) {
+export function PaneGridHost(props: {
+  children: ReactNode;
+  /** The thread the route shows. */
+  mainRef: ScopedThreadRef | null;
+  background?: boolean;
+}) {
+  const navigate = useNavigate();
   const layout = usePaneLayoutStore((state) => state.layout);
+  const clearPane = usePaneLayoutStore((state) => state.clearPane);
+
   if (layout.panes.length === 0) return props.children;
   return (
     <div
@@ -34,17 +47,43 @@ export function PaneGridHost(props: { children: ReactNode; background?: boolean 
       >
         {props.children}
       </div>
-      {layout.panes.map((_pane, index) => (
-        <section
-          // oxlint-disable-next-line react/no-array-index-key -- a cell is its position in the grid
-          key={index}
-          data-testid="pane-grid-cell"
-          className="flex min-h-0 min-w-0 items-center justify-center bg-background text-sm text-muted-foreground max-md:hidden"
-          inert={props.background}
-        >
-          <T>Empty pane</T>
-        </section>
-      ))}
+      {layout.panes.map((pane, index) => {
+        const cell = index + 1;
+        return (
+          <section
+            // oxlint-disable-next-line react/no-array-index-key -- a cell is its position in the grid
+            key={index}
+            data-testid="pane-grid-cell"
+            className="flex min-h-0 min-w-0 flex-col bg-background max-md:hidden"
+            inert={props.background}
+          >
+            {pane === null ? (
+              <PaneEmptyCell
+                mainRef={props.mainRef}
+                onPick={(threadRef) => openThreadInPane(threadRef, cell)}
+              />
+            ) : (
+              <GridThreadPane
+                key={scopedThreadKey(pane)}
+                threadRef={pane}
+                mainRef={props.mainRef}
+                place={{
+                  topRow: cell < layout.cols,
+                  topRightCorner: cell === layout.cols - 1,
+                }}
+                onClose={() => clearPane(index)}
+                onOpenInMain={() => {
+                  clearPane(index);
+                  void navigate({
+                    to: "/$environmentId/$threadId",
+                    params: buildThreadRouteParams(pane),
+                  });
+                }}
+              />
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }

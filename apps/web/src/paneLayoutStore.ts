@@ -1,10 +1,13 @@
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { resolveStorage } from "./lib/storage";
 import {
   applyShape,
+  clearPane,
   decodePaneLayout,
+  setPane,
   SINGLE_PANE_LAYOUT,
   type PaneLayout,
   type PaneShape,
@@ -14,6 +17,7 @@ interface PaneLayoutStore {
   /** The window's split, kept across reloads. */
   readonly layout: PaneLayout;
   readonly setShape: (shape: Pick<PaneShape, "cols" | "rows">) => void;
+  readonly clearPane: (index: number) => void;
 }
 
 export const usePaneLayoutStore = create<PaneLayoutStore>()(
@@ -21,6 +25,7 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
     (set) => ({
       layout: SINGLE_PANE_LAYOUT,
       setShape: (shape) => set((state) => ({ layout: applyShape(state.layout, shape) })),
+      clearPane: (index) => set((state) => ({ layout: clearPane(state.layout, index) })),
     }),
     {
       name: "t3code:pane-layout:v1",
@@ -39,3 +44,21 @@ export const usePaneLayoutStore = create<PaneLayoutStore>()(
     },
   ),
 );
+
+/**
+ * Opens a thread in a pane, from anywhere: a menu item, a drop, a pick in an empty cell. `cell`
+ * counts the window's cells in reading order, where 0 is the main chat and so not a pane; leave
+ * it out for the first empty pane. False when nothing changed: no such or no empty pane, or the
+ * thread is in a pane already.
+ */
+export function openThreadInPane(threadRef: ScopedThreadRef, cell?: number): boolean {
+  const { layout } = usePaneLayoutStore.getState();
+  const next = setPane(
+    layout,
+    cell === undefined ? layout.panes.indexOf(null) : cell - 1,
+    threadRef,
+  );
+  if (next === layout) return false;
+  usePaneLayoutStore.setState({ layout: next });
+  return true;
+}
