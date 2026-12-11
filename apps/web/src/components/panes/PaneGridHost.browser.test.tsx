@@ -29,6 +29,19 @@ function Window() {
   );
 }
 
+/** Single lays the thread view out as if nothing wrapped it: every wrapper draws no box. */
+function expectUnwrappedLayout(main: Element, container: Element) {
+  const wrappers: string[] = [];
+  for (
+    let node = main.parentElement;
+    node !== null && node !== container;
+    node = node.parentElement
+  ) {
+    wrappers.push(getComputedStyle(node).display);
+  }
+  expect(wrappers).toEqual(wrappers.map(() => "contents"));
+}
+
 async function pickShape(name: string) {
   await page.getByTestId("pane-layout-menu").click();
   await page.getByRole("menuitemradio", { name }).click();
@@ -40,8 +53,8 @@ it("splits the window from the Layout menu and brings the split back after a rel
   const main = screen.getByTestId("route-thread");
   const cells = screen.getByTestId("pane-grid-cell");
 
-  // Single is the app as it was: the thread view sits where it always did.
-  expect(main.element().parentElement).toBe(screen.getByTestId("window").element());
+  // Single is the app as it was: the thread view is laid out where it always was.
+  expectUnwrappedLayout(main.element(), screen.getByTestId("window").element());
   await expect.element(screen.getByTestId("pane-grid")).not.toBeInTheDocument();
 
   await pickShape("2x2");
@@ -63,5 +76,20 @@ it("splits the window from the Layout menu and brings the split back after a rel
 
   await pickShape("Single");
   await expect.element(screen.getByTestId("pane-grid")).not.toBeInTheDocument();
-  expect(main.element().parentElement).toBe(screen.getByTestId("window").element());
+  expectUnwrappedLayout(main.element(), screen.getByTestId("window").element());
+});
+
+it("keeps the main chat mounted when the window splits and goes back to Single", async () => {
+  using _fixture = setup();
+  await using screen = await render(<Window />);
+  // The same node means React kept the thread view: its scroll, focus and selection survive.
+  const node = screen.getByTestId("route-thread").element();
+
+  await pickShape("2 columns");
+  await expect.element(screen.getByTestId("pane-grid-main")).toContainElement(node);
+  expect(screen.getByTestId("route-thread").element()).toBe(node);
+
+  await pickShape("Single");
+  await expect.element(screen.getByTestId("pane-grid")).not.toBeInTheDocument();
+  expect(screen.getByTestId("route-thread").element()).toBe(node);
 });
