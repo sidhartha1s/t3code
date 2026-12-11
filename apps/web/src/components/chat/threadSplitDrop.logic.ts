@@ -4,7 +4,8 @@ export type ThreadSplitSide = "right";
 /**
  * Where a thread dragged over the chat would open, or null when releasing there does nothing.
  * Only the right half opens a thread beside; one thread at a time, and never the main thread or
- * the one already showing beside it.
+ * the one already showing beside it. A group heading that lists a single thread counts as that
+ * thread.
  */
 export function resolveThreadSplitDrop(input: {
   readonly point: { readonly x: number; readonly y: number };
