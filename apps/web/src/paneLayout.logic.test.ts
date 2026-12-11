@@ -7,11 +7,11 @@ import {
   canOpenInPane,
   clearPane,
   decodePaneLayout,
+  followMainChat,
   isOnScreen,
   PANE_SHAPES,
   setPane,
   SINGLE_PANE_LAYOUT,
-  swapWithMain,
 } from "./paneLayout.logic";
 
 const environmentId = EnvironmentId.make("environment-local");
@@ -91,11 +91,29 @@ describe("canOpenInPane", () => {
   });
 });
 
-describe("swapWithMain", () => {
-  it("gives the pane to the chat that was main, and empties it when there was none", () => {
-    const grid = { cols: 2, rows: 2, panes: [null, a, null] };
-    expect(swapWithMain(grid, 1, b).panes).toEqual([null, b, null]);
-    expect(swapWithMain(grid, 1, null).panes).toEqual([null, null, null]);
+describe("followMainChat", () => {
+  const c = ref("thread-c");
+
+  it("trades places when the route moves to a chat in a pane, and back again", () => {
+    const grid = { cols: 2, rows: 2, panes: [null, b, c] };
+    // Make main, the sidebar or a shortcut: A was main, B leaves its pane and A takes it.
+    const madeMain = followMainChat(grid, a, b);
+    expect(madeMain.panes).toEqual([null, a, c]);
+    // Browser Back: A is main again and B is back in its pane, not gone from the grid.
+    expect(followMainChat(madeMain, b, a).panes).toEqual([null, b, c]);
+  });
+
+  it("leaves the panes alone when the new main chat is in none of them", () => {
+    const grid = { cols: 2, rows: 1, panes: [b] };
+    expect(followMainChat(grid, a, c)).toBe(grid);
+    expect(followMainChat(grid, b, null)).toBe(grid);
+    expect(followMainChat(grid, b, b)).toBe(grid);
+  });
+
+  it("empties the pane when there is no main chat to trade, or it is in another pane", () => {
+    const grid = { cols: 2, rows: 2, panes: [b, a, null] };
+    expect(followMainChat(grid, null, b).panes).toEqual([null, a, null]);
+    expect(followMainChat(grid, a, b).panes).toEqual([null, a, null]);
   });
 });
 

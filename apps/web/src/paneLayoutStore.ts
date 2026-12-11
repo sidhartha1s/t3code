@@ -7,9 +7,9 @@ import {
   applyShape,
   clearPane,
   decodePaneLayout,
+  followMainChat,
   setPane,
   SINGLE_PANE_LAYOUT,
-  swapWithMain,
   type PaneLayout,
   type PaneShape,
 } from "./paneLayout.logic";
@@ -18,18 +18,25 @@ interface PaneLayoutStore {
   /** The window's split, kept across reloads. */
   readonly layout: PaneLayout;
   readonly setShape: (shape: Pick<PaneShape, "cols" | "rows">) => void;
+  /** The thread the route shows; not kept, since the route itself comes back on reload. */
+  readonly main: ScopedThreadRef | null;
   readonly clearPane: (index: number) => void;
-  readonly swapWithMain: (index: number, mainRef: ScopedThreadRef | null) => void;
+  /** Tells the layout the route's thread, so a chat taken from a pane trades places with it. */
+  readonly showMain: (mainRef: ScopedThreadRef | null) => void;
 }
 
 export const usePaneLayoutStore = create<PaneLayoutStore>()(
   persist(
     (set) => ({
       layout: SINGLE_PANE_LAYOUT,
+      main: null,
       setShape: (shape) => set((state) => ({ layout: applyShape(state.layout, shape) })),
       clearPane: (index) => set((state) => ({ layout: clearPane(state.layout, index) })),
-      swapWithMain: (index, mainRef) =>
-        set((state) => ({ layout: swapWithMain(state.layout, index, mainRef) })),
+      showMain: (mainRef) =>
+        set((state) => ({
+          main: mainRef,
+          layout: followMainChat(state.layout, state.main, mainRef),
+        })),
     }),
     {
       name: "t3code:pane-layout:v1",

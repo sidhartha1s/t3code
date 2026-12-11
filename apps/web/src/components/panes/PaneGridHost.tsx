@@ -1,7 +1,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
 
@@ -23,7 +23,11 @@ export function PaneGridHost(props: {
   const navigate = useNavigate();
   const layout = usePaneLayoutStore((state) => state.layout);
   const clearPane = usePaneLayoutStore((state) => state.clearPane);
-  const swapWithMain = usePaneLayoutStore((state) => state.swapWithMain);
+  const showMain = usePaneLayoutStore((state) => state.showMain);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat the route takes from a pane trades places with the main chat, before the cell paints it twice
+  useLayoutEffect(() => {
+    showMain(props.mainRef);
+  }, [props.mainRef, showMain]);
 
   if (layout.panes.length === 0) return props.children;
   return (
@@ -73,13 +77,12 @@ export function PaneGridHost(props: {
                   topRightCorner: cell === layout.cols - 1,
                 }}
                 onClose={() => clearPane(index)}
-                onMakeMain={() => {
-                  swapWithMain(index, props.mainRef);
+                onMakeMain={() =>
                   void navigate({
                     to: "/$environmentId/$threadId",
                     params: buildThreadRouteParams(pane),
-                  });
-                }}
+                  })
+                }
               />
             )}
           </section>
