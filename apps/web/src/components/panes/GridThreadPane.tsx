@@ -30,6 +30,7 @@ import { ThreadRowLeadingStatus } from "../ThreadStatusIndicators";
 import { Button } from "../ui/button";
 import { Empty, EmptyHeader, EmptyTitle } from "../ui/empty";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { resolvePaneBody } from "./gridThreadPane.logic";
 
 /** Where a pane sits, for the parts of its title bar that share the desktop window's title bar. */
 export interface PaneCellPlace {
@@ -85,12 +86,6 @@ export function GridThreadPane(props: {
     unlistedThreadDetail: unlistedDetail,
     draftThreadExists: false,
   });
-  // The thread route and pop-outs leave a thread for the same reasons.
-  const gone = hidden || renderState === "missing";
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- empties the cell in the stored layout once its thread is deleted, archived or hidden by a tag filter
-  useEffect(() => {
-    if (gone) onClose();
-  }, [gone, onClose]);
   const loadFailure = useThreadLoadFailure(
     shell === null ? threadRef : null,
     renderState,
@@ -116,7 +111,21 @@ export function GridThreadPane(props: {
     if (panelOpen && panelActions !== panelActionsAtOpen && !inMainCell) onMakeMain();
   }, [inMainCell, onMakeMain, panelActions, panelActionsAtOpen, panelOpen]);
 
-  if (gone) return null;
+  const body = resolvePaneBody({
+    renderState,
+    listed: shell !== null,
+    hiddenByTagFilter: hidden,
+    inMainCell,
+    besideMain,
+    loadFailed: loadFailure !== null,
+    poppedOut,
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- empties the cell in the stored layout once its thread is deleted or archived
+  useEffect(() => {
+    if (body === "gone") onClose();
+  }, [body, onClose]);
+
+  if (body === "gone") return null;
   const panel: SideChatParentPanel = {
     hostRef: threadRef,
     openToolDiff: (target) => {
@@ -146,11 +155,11 @@ export function GridThreadPane(props: {
             {project.title}
           </span>
         ) : null}
-        {shell ? <ThreadRowLeadingStatus thread={shell} /> : null}
+        {shell && body !== "hidden" ? <ThreadRowLeadingStatus thread={shell} /> : null}
         <h2 className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
-          {shell?.title}
+          {body === "hidden" ? null : shell?.title}
         </h2>
-        {inMainCell ? null : (
+        {body === "mainCell" || body === "hidden" ? null : (
           <SharedTooltipTrigger
             render={
               <Button
@@ -170,20 +179,23 @@ export function GridThreadPane(props: {
           <XIcon />
         </Button>
       </header>
-      {inMainCell ? (
+      {body === "hidden" ? (
+        <PaneNotice>
+          <T>A tag filter hides this chat</T>
+        </PaneNotice>
+      ) : body === "mainCell" ? (
         <PaneNotice>
           <T>This chat is open as the main chat</T>
         </PaneNotice>
-      ) : besideMain ? (
+      ) : body === "besideMain" ? (
         <PaneNotice>
           <T>This chat is open beside the main chat</T>
         </PaneNotice>
-      ) : loadFailure !== null && shell === null ? (
+      ) : body === "loadFailed" ? (
         <PaneNotice>
           <T>Could not load this thread</T>
         </PaneNotice>
-      ) : (renderState === "loading" || renderState === "failed") &&
-        shell === null ? null : poppedOut ? (
+      ) : body === "blank" ? null : body === "poppedOut" ? (
         <PoppedOutThreadState threadRef={threadRef} />
       ) : (
         <BackgroundThreadContext value>
