@@ -3,7 +3,7 @@ import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread
 import { derivePendingApprovals, derivePendingUserInputs } from "../../session-logic";
 
 /** About two sidebar lines' worth; CSS truncates the rest to one line. */
-export const NEEDS_YOU_PREVIEW_LENGTH = 120;
+const NEEDS_YOU_PREVIEW_LENGTH = 120;
 
 type PreviewTurnItem = { readonly item: { readonly type: string; readonly text?: string } };
 
@@ -17,7 +17,7 @@ export function lastAssistantReply(items: ReadonlyArray<PreviewTurnItem>): strin
 }
 
 /** A markdown reply as it reads: no heading or list marks, emphasis, code ticks or link targets. */
-export function markdownAsText(markdown: string): string {
+function markdownAsText(markdown: string): string {
   return markdown
     .replace(/^\s{0,3}(?:#{1,6}|[-*+]|\d+[.)]|>)\s+/gm, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
