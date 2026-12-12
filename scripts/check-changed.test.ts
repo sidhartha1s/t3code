@@ -13,6 +13,7 @@ import * as TestClock from "effect/testing/TestClock";
 import {
   changedInputCategories,
   compactStepOutput,
+  i18nAppsToCheck,
   runSteps,
   type InputCategoryDigests,
   type Step,
@@ -82,6 +83,38 @@ describe("check:changed", () => {
       }),
   );
 
+  it("checks only the GT catalogs a change can reach", () => {
+    const packages = readWorkspace();
+    const apps = ["apps/desktop", "apps/mobile", "apps/web"].map((dir) => ({
+      dir,
+      name: packages.find((pkg) => pkg.dir === dir)!.name,
+      src: JSON.parse(
+        NodeFS.readFileSync(
+          NodePath.join(import.meta.dirname, "..", dir, "gt.config.json"),
+          "utf8",
+        ),
+      ).src,
+    }));
+    const reached = (file: string) =>
+      i18nAppsToCheck(apps, [file], decide([file], packages, false).affected);
+    assert.deepStrictEqual(reached("apps/web/src/components/chat/ChatView.tsx"), ["apps/web"]);
+    assert.deepStrictEqual(reached("apps/web/src/i18n/translations/de.json"), ["apps/web"]);
+    assert.deepStrictEqual(reached("apps/desktop/src/updates/DesktopRemoteUpdates.ts"), [
+      "apps/desktop",
+    ]);
+    // Mobile does not depend on mobile-nitro, but its catalog reads mobile-nitro's sources.
+    assert.deepStrictEqual(reached("apps/mobile-nitro/src/App.tsx"), ["apps/mobile"]);
+    assert.deepStrictEqual(reached("packages/shared/src/Array.ts"), [
+      "apps/desktop",
+      "apps/mobile",
+      "apps/web",
+    ]);
+    assert.deepStrictEqual(
+      reached("apps/server/src/orchestration-v2/ThreadSettlementService.ts"),
+      [],
+    );
+  });
+
   it("opens the built desktop app only for startup, settlement, and sidebar changes", () => {
     const packages = readWorkspace();
     const launches = (file: string) => decide([file], packages, false).outputs.desktop_launch;
@@ -149,6 +182,9 @@ function launcherFixture() {
     "scripts/check-changed.ts",
     "scripts/check-changed-command.ts",
     ".github/scripts/ci-changes.cjs",
+    "apps/desktop/gt.config.json",
+    "apps/mobile/gt.config.json",
+    "apps/web/gt.config.json",
   ]) {
     write(file, NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", file), "utf8"));
   }
