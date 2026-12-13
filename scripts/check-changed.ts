@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - hashes inputs with node:crypto and sizes the budget with node:os.
+// @effect-diagnostics nodeBuiltinImport:off - hashes inputs with node:crypto, sizes the budget with node:os, and resolves gt globs with node:path.
 // Runs CI's fast checks for this branch's changes: format and lint of the
 // changed files, knip, generated GraphQL operations, i18n catalogs, typecheck of the affected
 // packages and their dependents, the test files beside the changed files, and
@@ -22,6 +22,7 @@
 // run's summary.
 import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -49,6 +50,32 @@ const GiB = 1024 ** 3;
 // allow one step per two cores and per 6 GiB of available memory.
 export const defaultConcurrency = (cores: number, availableBytes: number) =>
   Math.max(1, Math.min(Math.floor(cores / 2), Math.floor(availableBytes / (6 * GiB))));
+
+// gt builds each app's catalog from the `src` globs in its gt.config.json. An app needs its
+// catalog checked when its package is affected (its files or a dependency changed) or a changed
+// file sits under one of its globs outside its dependencies, as apps/mobile-nitro does for mobile.
+export interface I18nApp {
+  readonly dir: string;
+  readonly name: string;
+  readonly src: ReadonlyArray<string>;
+}
+export const i18nAppsToCheck = (
+  apps: ReadonlyArray<I18nApp>,
+  files: ReadonlyArray<string>,
+  affected: ReadonlyArray<string>,
+) =>
+  apps
+    .filter(({ dir, name, src }) => {
+      if (affected.includes(name)) return true;
+      const roots = src
+        .filter((glob) => !glob.startsWith("!"))
+        .map((glob) => NodePath.posix.normalize(`${dir}/${glob.slice(0, glob.search(/[*{]/))}`));
+      return files.some((file) => roots.some((root) => file.startsWith(root)));
+    })
+    .map(({ dir }) => dir);
+
+const GtConfig = Schema.fromJsonString(Schema.Struct({ src: Schema.Array(Schema.String) }));
+const decodeGtConfig = Schema.decodeEffect(GtConfig);
 
 export type Outcome = "pass" | "FAIL" | "TIMEOUT";
 
@@ -614,10 +641,22 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     "packages/issue-tracker-linear",
     "packages/source-control-github",
   ].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
-  // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
-  // packages they depend on.
-  const runI18n = ["@t3tools/desktop", "@t3tools/mobile", "@t3tools/web"].some((app) =>
-    affected.includes(app),
+  // CI's Lint job checks every app's GT catalog; a change can only move the catalogs that read it.
+  const i18nApps = i18nAppsToCheck(
+    yield* Effect.forEach(
+      [
+        { dir: "apps/desktop", name: "@t3tools/desktop" },
+        { dir: "apps/mobile", name: "@t3tools/mobile" },
+        { dir: "apps/web", name: "@t3tools/web" },
+      ],
+      (app) =>
+        fs.readFileString(inRoot(`${app.dir}/gt.config.json`)).pipe(
+          Effect.flatMap(decodeGtConfig),
+          Effect.map(({ src }) => ({ ...app, src })),
+        ),
+    ),
+    files,
+    affected,
   );
   const filters = (names: ReadonlyArray<string>) => names.flatMap((name) => ["--filter", name]);
   const typecheckWorkers = Math.min(concurrency, affected.length);
@@ -635,7 +674,9 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...graphql.map((dir) =>
       command(`graphql (${dir})`, ["run", "--filter", `./${dir}`, "generate", "--check"]),
     ),
-    ...(runI18n ? [command("i18n", ["run", "i18n:check"])] : []),
+    ...(i18nApps.length > 0
+      ? [command(`i18n (${i18nApps.join(", ")})`, ["run", "i18n:check", ...i18nApps])]
+      : []),
     ...(affected.length > 0
       ? [
           {
