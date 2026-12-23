@@ -1,12 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, HostPressureLevel, HostResourcesSnapshot } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { EnvironmentId, HostPressureLevel } from "@t3tools/contracts";
 import { useGT, plural, part } from "gt-react";
-import { use, useState, useSyncExternalStore } from "react";
+import { use, useSyncExternalStore } from "react";
 
+import { useLiveHostResources } from "../../hooks/useLiveHostResources";
 import { formatBytes } from "../../lib/formatBytes";
-import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
-import { serverEnvironment } from "../../state/server";
+import { environmentHostPressureAtom } from "../../state/presentation";
 import { HiddenThreadContext } from "./backgroundThread";
 import {
   type HostStorageSummary,
@@ -16,10 +15,6 @@ import {
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { type UsageTone } from "../usage/UsageMeter.logic";
 import { UsageRow } from "./ThreadDetailsUsage";
-
-const IDLE_HOST_RESOURCES_ATOM = Atom.make(
-  AsyncResult.initial<HostResourcesSnapshot, never>(),
-).pipe(Atom.withLabel("thread-details:machine-load:idle"));
 
 function subscribeDocumentVisibility(onStoreChange: () => void): () => void {
   if (typeof document === "undefined") return () => {};
@@ -154,25 +149,11 @@ export function ThreadDetailsMachineLoad({
     readServerDocumentVisible,
   );
   const pollingActive = !hiddenThread && documentVisible;
-  const result = useAtomValue(
-    pollingActive
-      ? serverEnvironment.liveHostResources({ environmentId, input: {} })
-      : IDLE_HOST_RESOURCES_ATOM,
-  );
+  const snapshot = useLiveHostResources(pollingActive ? environmentId : null);
   const pressure = useAtomValue(environmentHostPressureAtom, (pressures) =>
     pressures.get(environmentId),
   );
-  const connected = useAtomValue(
-    environmentPresentations.presentationsAtom,
-    (presentations) => presentations.get(environmentId)?.connection.phase === "connected",
-  );
-  // A reconnecting query keeps its last sample, also briefly after it reconnects. Live gauges
-  // stay hidden until a sample newer than the one held when the connection dropped arrives.
-  const sample = result._tag === "Success" ? result.value : null;
-  const [staleSample, setStaleSample] = useState<typeof sample>(null);
-  if (!connected && sample !== null && sample !== staleSample) setStaleSample(sample);
-  if (!connected || sample === null || sample === staleSample) return null;
-  const snapshot = sample;
+  if (snapshot === null) return null;
   const usedMemory = snapshot.totalMemoryBytes - snapshot.availableMemoryBytes;
   const storage = summarizeHostStorage(snapshot);
   const cpuTone = toneOf(pressure?.cpu);
