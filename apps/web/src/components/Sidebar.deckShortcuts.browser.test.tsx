@@ -108,7 +108,8 @@ it("runs the same command from a command palette row that shows its binding", as
     expect(option).toBeDefined();
     return option!;
   });
-  expect(row.textContent).toContain("Alt+J");
+  // The palette draws each key in its own cap.
+  expect(row.textContent).toContain("AltJ");
   row.click();
   await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(early.id)));
 });
