@@ -1,11 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadActionMenuItems, type ThreadActionMenuState } from "./threadActionMenu.logic";
+import type { ContextMenuItem } from "@t3tools/contracts";
+
+import {
+  buildSidebarThreadMenuItems,
+  buildThreadActionMenuItems,
+  type SidebarThreadMenuState,
+  type ThreadActionMenuState,
+} from "./threadActionMenu.logic";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
-  projectFilter: null,
   isPinned: false,
   isSettled: false,
   autoSettleEnabled: true,
@@ -27,40 +33,6 @@ const baseState: ThreadActionMenuState = {
 };
 
 describe("buildThreadActionMenuItems", () => {
-  it("offers Open beside only when another thread on the same machine is open", () => {
-    const ids = (state: ThreadActionMenuState) =>
-      buildThreadActionMenuItems(state).map((item) => item.id);
-    expect(ids(baseState)).not.toContain("open-beside");
-    const items = buildThreadActionMenuItems({
-      ...baseState,
-      canOperate: false,
-      canOpenBeside: true,
-    });
-    const openBeside = items.find((item) => item.id === "open-beside");
-    expect(openBeside?.label).toBe("Open beside current thread");
-    // Opening a panel is local navigation, so read-only clients keep it enabled.
-    expect(openBeside?.disabled).toBeFalsy();
-  });
-
-  it("offers Open in pane only when the caller says a pane is free, right after Open beside", () => {
-    const ids = (state: ThreadActionMenuState) =>
-      buildThreadActionMenuItems(state).map((item) => item.id);
-    expect(ids(baseState)).not.toContain("open-in-pane");
-    const items = buildThreadActionMenuItems({
-      ...baseState,
-      canOperate: false,
-      canOpenBeside: true,
-      canOpenInPane: true,
-    });
-    const openInPane = items.find((item) => item.id === "open-in-pane");
-    expect(openInPane?.label).toBe("Open in pane");
-    expect(items.indexOf(openInPane!)).toBe(
-      items.findIndex((item) => item.id === "open-beside") + 1,
-    );
-    // Filling a pane is local navigation, so read-only clients keep it enabled.
-    expect(openInPane?.disabled).toBeFalsy();
-  });
-
   it.each([false, true])(
     "disables both lifecycle directions without permission (reversed: %s)",
     (reversed) => {
@@ -110,5 +82,57 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
+  });
+});
+
+describe("buildSidebarThreadMenuItems", () => {
+  it("offers Open beside and Open in pane only when the caller allows them, also read-only", () => {
+    const menu = (extra: Partial<SidebarThreadMenuState>) =>
+      buildSidebarThreadMenuItems({
+        ...baseState,
+        ...extra,
+        canOperate: false,
+        confirmsDelete: true,
+      });
+    const ids = menu({}).map((item) => item.id);
+    expect(ids).not.toContain("open-beside");
+    expect(ids).not.toContain("open-in-pane");
+    const offered = menu({ canOpenBeside: true, canOpenInPane: true });
+    const at = offered.findIndex((item) => item.id === "open-beside");
+    // Opening a chat next to this one is local navigation, so read-only clients keep it enabled.
+    expect(offered.slice(at, at + 2).map(({ id, disabled }) => [id, !disabled])).toEqual([
+      ["open-beside", true],
+      ["open-in-pane", true],
+    ]);
+  });
+
+  it("keeps guest sharing, copying and triage open to read-only clients", () => {
+    const items = buildSidebarThreadMenuItems({
+      ...baseState,
+      canOperate: false,
+      canTriage: true,
+      grouped: false,
+      branch: "main",
+      canShareWithGuest: true,
+      canContinueElsewhere: true,
+      canMoveWorkspace: true,
+      confirmsDelete: true,
+    });
+    const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
+      list.flatMap((item) => [
+        ...(item.disabled ? [item.id] : []),
+        ...disabled(item.children ?? []),
+      ]);
+    expect(disabled(items)).toEqual([
+      "pin",
+      "rename",
+      "regenerate-title",
+      "organize",
+      "group",
+      "move-workspace",
+      "continue-elsewhere",
+      "archive",
+      "delete",
+    ]);
   });
 });
