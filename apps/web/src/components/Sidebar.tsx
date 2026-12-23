@@ -2173,7 +2173,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       }
       moveThreadContextDragGhost(point, {
         title: folderMove.thread.title.trim() || gt`Thread`,
-        count: 1,
+        threads: contextDragThreads(),
       });
       return true;
     }
@@ -3700,7 +3700,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threads,
     now: snoozeNow,
     delegatedUnderParent,
-    environments: serverConfigs,
     routeThreadRef,
     navigateToThread,
   });
@@ -3857,7 +3856,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             onSnooze={attemptSnooze}
             onUnpin={attemptUnpin}
             onAcknowledgeWoke={acknowledgeWoke}
-            onFileDropThreads={handleThreadFileDrop}
+            onFileDropThreads={handleFileDrop}
           />
         )}
         <SidebarGroup className="flex-1" role="presentation">
@@ -4564,7 +4563,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           threads={threads}
           now={snoozeNow}
           delegatedUnderParent={delegatedUnderParent}
-          environments={serverConfigs}
           routeThreadKey={routeThreadKey}
           environmentLabelOf={searchEnvironmentLabelOf}
           onThreadActivate={navigateToThread}

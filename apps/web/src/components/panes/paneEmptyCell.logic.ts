@@ -1,5 +1,4 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import { filterSearchableThreads } from "@t3tools/client-runtime/state/thread-search";
 
 import { selectMovingThreads } from "../sidebar/SidebarMovingDock.logic";
@@ -13,7 +12,6 @@ export function selectPaneCandidates<T extends EnvironmentThreadShell>(input: {
   readonly threads: readonly T[];
   readonly now: string;
   readonly delegatedUnderParent: ReadonlySet<string>;
-  readonly environments: EnvironmentLookup;
   readonly lastVisitedAt: (thread: T) => string | undefined;
   readonly isOnScreen: (thread: T) => boolean;
 }): { readonly needsYou: T[]; readonly moving: T[] } {

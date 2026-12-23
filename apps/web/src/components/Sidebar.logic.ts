@@ -9,7 +9,6 @@ import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import {
   filterVisibleThreadListThreads,
   partitionThreadList,
-  type EnvironmentLookup,
   type ThreadListSection,
 } from "@t3tools/client-runtime/state/thread-list";
 import {
@@ -1437,7 +1436,6 @@ export function selectListedThreads<T extends EnvironmentThreadShell>(
     readonly threads: readonly T[];
     readonly now: string;
     readonly delegatedUnderParent: ReadonlySet<string>;
-    readonly environments: EnvironmentLookup;
   },
   keep: (thread: T) => boolean,
 ): T[] {
@@ -1450,8 +1448,6 @@ export function selectListedThreads<T extends EnvironmentThreadShell>(
     threads: kept,
     now: input.now,
     delegatedUnderParent: input.delegatedUnderParent,
-    snoozeEnvironmentIds: input.environments,
-    settlementEnvironmentIds: input.environments,
   });
   return [...pinnedThreads, ...activeThreads, ...workingThreads];
 }

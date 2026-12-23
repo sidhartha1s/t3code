@@ -78,7 +78,6 @@ describe("selectNeedsYouThreads", () => {
       threads,
       now: NOW,
       delegatedUnderParent,
-      environments: new Set([environmentId]),
       lastVisitedAt: (candidate) => candidate.lastVisitedAt ?? undefined,
     }).map((candidate) => candidate.id);
 
@@ -132,7 +131,6 @@ describe("selectNeedsYouThreads", () => {
         threads: [unread],
         now: NOW,
         delegatedUnderParent: new Set(),
-        environments: new Set([environmentId]),
         lastVisitedAt: () => "2026-03-10T11:00:00.000Z",
       }),
     ).toEqual([]);

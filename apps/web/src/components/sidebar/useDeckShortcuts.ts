@@ -1,6 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import {
   DECK_KEYBINDING_COMMANDS,
   type DeckKeybindingCommand,
@@ -29,7 +28,6 @@ export function useDeckShortcuts(input: {
   readonly threads: readonly EnvironmentThreadShell[];
   readonly now: string;
   readonly delegatedUnderParent: ReadonlySet<string>;
-  readonly environments: EnvironmentLookup;
   readonly routeThreadRef: ScopedThreadRef | null;
   readonly navigateToThread: (threadRef: ScopedThreadRef) => void;
 }) {
@@ -40,7 +38,6 @@ export function useDeckShortcuts(input: {
       threads: input.threads,
       now: input.now,
       delegatedUnderParent: input.delegatedUnderParent,
-      environments: input.environments,
       lastVisitedAt: needsYouLastVisitedAt(useUiStateStore.getState().threadLastVisitedAtById),
       current: routeThreadRef,
       canOpenBeside: (thread) =>

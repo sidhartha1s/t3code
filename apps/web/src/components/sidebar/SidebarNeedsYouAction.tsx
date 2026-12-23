@@ -9,10 +9,9 @@ import {
   type RuntimeRequestId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import { useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
-import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { useEnvironmentScope } from "../../state/session";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
@@ -36,6 +35,7 @@ export function SidebarNeedsYouAction(props: {
   onOpen: (threadRef: ScopedThreadRef) => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const { threadRef } = props;
   const pending = useAtomValue(environmentThreadDetails.pendingRequestsAtom(threadRef));
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);

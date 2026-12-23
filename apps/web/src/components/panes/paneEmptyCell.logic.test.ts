@@ -46,7 +46,6 @@ function candidates(threads: Thread[], onScreen: readonly string[] = []) {
     threads,
     now: NOW,
     delegatedUnderParent: new Set(),
-    environments: new Set([environmentId]),
     lastVisitedAt: (candidate) => candidate.lastVisitedAt ?? undefined,
     isOnScreen: (candidate) => onScreen.includes(candidate.id),
   });

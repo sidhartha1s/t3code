@@ -44,10 +44,15 @@ export function PaneEmptyCell(props: {
   const gt = useGT();
   const { mainRef } = props;
   const layout = usePaneLayoutStore((state) => state.layout);
-  const lookups = useSidebarLookups();
+  const excludedEnvironmentIds = new Set(
+    useUiStateStore((state) => state.sidebarExcludedEnvironmentIds),
+  );
+  const lookups = useSidebarLookups(excludedEnvironmentIds);
   const delegatedUnderParent = useDelegatedUnderParent();
   const environmentMachineById = useEnvironmentMachines();
-  const threads = useQuietThreadShells();
+  const threads = useQuietThreadShells().filter(
+    (thread) => !excludedEnvironmentIds.has(thread.environmentId),
+  );
   const now = useNowMinute();
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -63,7 +68,6 @@ export function PaneEmptyCell(props: {
     threads,
     now,
     delegatedUnderParent,
-    environments: lookups.serverConfigs,
     lastVisitedAt: (thread) =>
       resolveThreadLastVisitedAt(
         thread.lastVisitedAt,
@@ -103,7 +107,7 @@ export function PaneEmptyCell(props: {
         dropVerb={null}
         dragOverPinned={false}
         sweepAction={null}
-        snoozeWakeLabelText={null}
+        snoozedUntil={null}
         wokeAt={null}
         isActive={false}
         isRouteThread={false}
