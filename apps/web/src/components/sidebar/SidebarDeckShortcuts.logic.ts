@@ -1,5 +1,4 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import type { DeckKeybindingCommand } from "@t3tools/contracts";
 
 import { selectMovingThreads } from "./SidebarMovingDock.logic";
@@ -44,7 +43,6 @@ export function resolveDeckTarget<T extends EnvironmentThreadShell>(input: {
   readonly threads: readonly T[];
   readonly now: string;
   readonly delegatedUnderParent: ReadonlySet<string>;
-  readonly environments: EnvironmentLookup;
   readonly lastVisitedAt: (thread: T) => string | undefined;
   readonly current: ThreadRefLike | null;
   readonly canOpenBeside: (thread: T) => boolean;

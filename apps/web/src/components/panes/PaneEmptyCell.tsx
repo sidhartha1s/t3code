@@ -21,6 +21,7 @@ import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
 import { SidebarThreadRow, type SidebarProviderEntry } from "../sidebar/SidebarThreadRow";
 import { selectPaneCandidates } from "./paneEmptyCell.logic";
+import { PaneTitleBar } from "./PaneTitleBar";
 
 type RowProps = ComponentProps<typeof SidebarThreadRow>;
 
@@ -36,14 +37,22 @@ export function PaneEmptyCell(props: {
   /** The thread the route shows, which already has the first cell. */
   readonly mainRef: ScopedThreadRef | null;
   readonly onPick: (threadRef: ScopedThreadRef) => void;
+  readonly topRow: boolean;
+  /** Gives the cell up, so the panes around it take its space. */
+  readonly onClose: () => void;
 }) {
   const gt = useGT();
   const { mainRef } = props;
   const layout = usePaneLayoutStore((state) => state.layout);
-  const lookups = useSidebarLookups();
+  const excludedEnvironmentIds = new Set(
+    useUiStateStore((state) => state.sidebarExcludedEnvironmentIds),
+  );
+  const lookups = useSidebarLookups(excludedEnvironmentIds);
   const delegatedUnderParent = useDelegatedUnderParent();
   const environmentMachineById = useEnvironmentMachines();
-  const threads = useQuietThreadShells();
+  const threads = useQuietThreadShells().filter(
+    (thread) => !excludedEnvironmentIds.has(thread.environmentId),
+  );
   const now = useNowMinute();
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const timestampFormat = useClientSettings((settings) => settings.timestampFormat);
@@ -59,7 +68,6 @@ export function PaneEmptyCell(props: {
     threads,
     now,
     delegatedUnderParent,
-    environments: lookups.serverConfigs,
     lastVisitedAt: (thread) =>
       resolveThreadLastVisitedAt(
         thread.lastVisitedAt,
@@ -99,7 +107,7 @@ export function PaneEmptyCell(props: {
         dropVerb={null}
         dragOverPinned={false}
         sweepAction={null}
-        snoozeWakeLabelText={null}
+        snoozedUntil={null}
         wokeAt={null}
         isActive={false}
         isRouteThread={false}
@@ -135,24 +143,24 @@ export function PaneEmptyCell(props: {
   };
 
   return (
-    <div
-      data-testid="pane-empty-cell"
-      className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-6"
-    >
-      <div className="my-auto flex w-full max-w-sm flex-col gap-4">
-        <p className="text-center text-sm text-muted-foreground">
-          {lists.length > 0 ? (
-            <T>Right-click a chat in the sidebar and choose Open in pane, or pick one here.</T>
-          ) : (
-            <T>Right-click a chat in the sidebar and choose Open in pane.</T>
-          )}
-        </p>
-        {lists.map((list) => (
-          <section key={list.id} aria-label={list.label} className="flex flex-col gap-1">
-            <h3 className="px-2 text-xs font-medium text-muted-foreground">{list.label}</h3>
-            <ul className="flex flex-col gap-px">{list.threads.map(row)}</ul>
-          </section>
-        ))}
+    <div data-testid="pane-empty-cell" className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <PaneTitleBar topRow={props.topRow} onClose={props.onClose} />
+      <div className="scrollbar-gutter-both flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-6">
+        <div className="my-auto flex w-full max-w-sm flex-col gap-4">
+          <p className="text-center text-sm text-muted-foreground">
+            {lists.length > 0 ? (
+              <T>Right-click a chat in the sidebar and choose Open in pane, or pick one here.</T>
+            ) : (
+              <T>Right-click a chat in the sidebar and choose Open in pane.</T>
+            )}
+          </p>
+          {lists.map((list) => (
+            <section key={list.id} aria-label={list.label} className="flex flex-col gap-1">
+              <h3 className="px-2 text-xs font-medium text-muted-foreground">{list.label}</h3>
+              <ul className="flex flex-col gap-px">{list.threads.map(row)}</ul>
+            </section>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -1,9 +1,24 @@
 import { arrayMove } from "@dnd-kit/sortable";
-import type { SidebarSpace, SidebarSpaceSection } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
 import type { SidebarProjectSnapshot } from "./sidebarProjectGrouping";
 
-export type SpaceSections = readonly SidebarSpaceSection[];
+const SidebarSpace = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  icon: Schema.optionalKey(Schema.String),
+  /** Physical project keys, so a space survives each device's own grouping mode. */
+  projectKeys: Schema.Array(Schema.String),
+});
+export type SidebarSpace = typeof SidebarSpace.Type;
+const SidebarSpaceSection = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  spaces: Schema.Array(SidebarSpace),
+});
+export type SidebarSpaceSection = typeof SidebarSpaceSection.Type;
+export const SpaceSections = Schema.Array(SidebarSpaceSection);
+export type SpaceSections = typeof SpaceSections.Type;
 type SpaceGroup = Pick<SidebarProjectSnapshot, "projectKey"> & {
   memberProjects: ReadonlyArray<{ physicalProjectKey: string }>;
 };

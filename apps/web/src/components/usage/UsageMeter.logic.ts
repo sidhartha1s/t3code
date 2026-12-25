@@ -3,10 +3,10 @@ import { type LimitAccount, remainingPercent } from "@t3tools/shared/usageLimits
 
 export type UsageTone = "error" | "warning" | null;
 
-/** How close a limit window is to running out, from the percent it has left. */
-export function limitTone(left: number): UsageTone {
+/** How close a limit window is to running out: the percent it has left, or use ahead of its pace. */
+export function limitTone(left: number, ahead = false): UsageTone {
   if (left <= 10) return "error";
-  if (left <= 20) return "warning";
+  if (left <= 20 || ahead) return "warning";
   return null;
 }
 

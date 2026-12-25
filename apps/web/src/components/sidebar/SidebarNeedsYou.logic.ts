@@ -1,6 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 
 import { resolveThreadLastVisitedAt, selectListedThreads, threadNeedsYou } from "../Sidebar.logic";
@@ -43,7 +42,6 @@ export function selectNeedsYouThreads<T extends EnvironmentThreadShell>(input: {
   readonly threads: readonly T[];
   readonly now: string;
   readonly delegatedUnderParent: ReadonlySet<string>;
-  readonly environments: EnvironmentLookup;
   readonly lastVisitedAt: (thread: T) => string | undefined;
 }): T[] {
   const rank = new Map<T, number>();

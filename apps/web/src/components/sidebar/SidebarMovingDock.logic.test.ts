@@ -63,7 +63,6 @@ describe("selectMovingThreads", () => {
       threads,
       now: NOW,
       delegatedUnderParent,
-      environments: new Set([environmentId]),
     }).map((candidate) => candidate.id);
 
   it("lists work from every project, longest-running first, then runs still starting", () => {

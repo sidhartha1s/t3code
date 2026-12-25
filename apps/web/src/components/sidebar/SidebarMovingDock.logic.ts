@@ -1,5 +1,4 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import { toSortableTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 
 import { resolveWorkingStartedAt, selectListedThreads, threadIsMoving } from "../Sidebar.logic";
@@ -12,7 +11,6 @@ export function selectMovingThreads<T extends EnvironmentThreadShell>(input: {
   readonly threads: readonly T[];
   readonly now: string;
   readonly delegatedUnderParent: ReadonlySet<string>;
-  readonly environments: EnvironmentLookup;
 }): T[] {
   const startedAt = new Map<T, number>();
   return selectListedThreads(input, (thread) => {

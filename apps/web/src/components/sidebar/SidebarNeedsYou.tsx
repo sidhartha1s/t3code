@@ -1,7 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -39,7 +38,8 @@ export function SidebarNeedsYou(props: {
   threads: readonly EnvironmentThreadShell[];
   now: string;
   delegatedUnderParent: ReadonlySet<string>;
-  environments: EnvironmentLookup;
+  /** The machines T3 knows; a row of any other machine offers no actions. */
+  environments: ReadonlyMap<EnvironmentId, unknown>;
   routeRowThreadKey: string | null;
   routeThreadKey: string | null;
   layout: RowProps["layout"];
@@ -78,7 +78,6 @@ export function SidebarNeedsYou(props: {
     threads: props.threads,
     now: props.now,
     delegatedUnderParent: props.delegatedUnderParent,
-    environments: props.environments,
     lastVisitedAt: needsYouLastVisitedAt(localLastVisitedAtById),
   });
   if (threads.length === 0) return null;
@@ -132,7 +131,7 @@ export function SidebarNeedsYou(props: {
                   dropVerb={null}
                   dragOverPinned={false}
                   sweepAction={null}
-                  snoozeWakeLabelText={null}
+                  snoozedUntil={null}
                   wokeAt={threadWokeAt(thread, { now: props.now })}
                   isActive={props.routeRowThreadKey === threadKey}
                   isRouteThread={props.routeThreadKey === threadKey}

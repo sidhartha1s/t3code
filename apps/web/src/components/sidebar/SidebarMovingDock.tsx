@@ -1,6 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentLookup } from "@t3tools/client-runtime/state/thread-list";
 import type { ContextMenuSource, ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useId } from "react";
@@ -33,7 +32,6 @@ export function SidebarMovingDock(props: {
   threads: readonly EnvironmentThreadShell[];
   now: string;
   delegatedUnderParent: ReadonlySet<string>;
-  environments: EnvironmentLookup;
   routeThreadKey: string | null;
   /** Undefined while only one machine is connected, so rows leave the machine out. */
   environmentLabelOf: ((thread: EnvironmentThreadShell) => string | null) | undefined;

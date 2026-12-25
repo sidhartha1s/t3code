@@ -45,6 +45,7 @@ const RESULTS_VIEW_ROWS: { readonly [K in RowKind]: ResultsRule<K> } = {
   "proposed-plan": "result",
   "html-render": "result",
   "mcp-app": "result",
+  "home-widget": "result",
   "worktree-setup": "result",
   // The turn is still running; without it a live turn reads as finished.
   working: "result",

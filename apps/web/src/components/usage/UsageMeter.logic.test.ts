@@ -79,7 +79,7 @@ describe("tightestMeter", () => {
 
 describe("limitTone", () => {
   it("warns at 20% left and errors at 10% left", () => {
-    expect([21, 20, 11, 10, 0].map(limitTone)).toEqual([
+    expect([21, 20, 11, 10, 0].map((left) => limitTone(left))).toEqual([
       null,
       "warning",
       "warning",
